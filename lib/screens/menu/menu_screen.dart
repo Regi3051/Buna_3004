@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../models/coffee_model.dart';
 import '../../providers/coffee_provider.dart';
-import '../../widgets/coffee_card.dart';
+import '../../widgets/beverage_card.dart';
+import 'beverage_detail_screen.dart';
 
-/// Halaman daftar menu minuman yang mengambil data dari API Hot & Iced.
+/// Halaman daftar seluruh menu minuman (Hot & Iced) dalam Grid 2 kolom.
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
 
@@ -24,6 +26,14 @@ class _MenuScreenState extends State<MenuScreen> {
         provider.fetchAllBeverages();
       }
     });
+  }
+
+  void _openDetail(CoffeeModel beverage) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BeverageDetailScreen(beverage: beverage),
+      ),
+    );
   }
 
   @override
@@ -71,11 +81,22 @@ class _MenuScreenState extends State<MenuScreen> {
               return RefreshIndicator(
                 color: AppColors.primary,
                 onRefresh: provider.fetchAllBeverages,
-                child: ListView.builder(
+                child: GridView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: provider.beverages.length,
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 256,
+                  ),
                   itemBuilder: (context, index) {
-                    return CoffeeCard(coffee: provider.beverages[index]);
+                    final beverage = provider.beverages[index];
+                    return BeverageCard(
+                      beverage: beverage,
+                      onTap: () => _openDetail(beverage),
+                    );
                   },
                 ),
               );
