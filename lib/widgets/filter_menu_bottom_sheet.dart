@@ -23,33 +23,17 @@ class FilterMenuBottomSheet extends StatefulWidget {
 }
 
 class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
-  late BeverageTypeFilter _selectedType;
-  late TemperatureFilter _selectedTemperature;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedType = widget.initialTypeFilter;
-    _selectedTemperature = widget.initialTemperatureFilter;
-  }
-
-  void _resetChoices() {
-    setState(() {
-      _selectedType = BeverageTypeFilter.all;
-      _selectedTemperature = TemperatureFilter.all;
-    });
-  }
-
-  void _applyAndClose() {
-    widget.onApply(_selectedType, _selectedTemperature);
-    Navigator.of(context).pop();
-  }
+  late BeverageTypeFilter _selectedType = widget.initialTypeFilter;
+  late TemperatureFilter _selectedTemperature = widget.initialTemperatureFilter;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final sectionStyle = textTheme.titleMedium?.copyWith(
+      color: colorScheme.onSurface,
+      fontWeight: FontWeight.w600,
+    );
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -77,77 +61,60 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
               ),
             ),
             const SizedBox(height: 20),
-
-            // Kelompok 1: Jenis Minuman
-            Text(
-              'Jenis Minuman',
-              style: textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            Text('Jenis Minuman', style: sectionStyle),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildTypeChip(
-                  key: const Key('filter_type_all'),
-                  label: 'Semua',
-                  value: BeverageTypeFilter.all,
-                ),
-                _buildTypeChip(
-                  key: const Key('filter_type_coffee'),
-                  label: 'Kopi',
-                  value: BeverageTypeFilter.coffee,
-                ),
-                _buildTypeChip(
-                  key: const Key('filter_type_non_coffee'),
-                  label: 'Non-Kopi',
-                  value: BeverageTypeFilter.nonCoffee,
-                ),
+                for (final item in const [
+                  (Key('filter_type_all'), 'Semua', BeverageTypeFilter.all),
+                  (Key('filter_type_coffee'), 'Kopi', BeverageTypeFilter.coffee),
+                  (
+                    Key('filter_type_non_coffee'),
+                    'Non-Kopi',
+                    BeverageTypeFilter.nonCoffee,
+                  ),
+                ])
+                  _buildChip(
+                    key: item.$1,
+                    label: item.$2,
+                    selected: _selectedType == item.$3,
+                    onSelected: () => setState(() => _selectedType = item.$3),
+                  ),
               ],
             ),
             const SizedBox(height: 20),
-
-            // Kelompok 2: Suhu Penyajian
-            Text(
-              'Suhu Penyajian',
-              style: textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            Text('Suhu Penyajian', style: sectionStyle),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildTemperatureChip(
-                  key: const Key('filter_temp_all'),
-                  label: 'Semua',
-                  value: TemperatureFilter.all,
-                ),
-                _buildTemperatureChip(
-                  key: const Key('filter_temp_hot'),
-                  label: 'Panas',
-                  value: TemperatureFilter.hot,
-                ),
-                _buildTemperatureChip(
-                  key: const Key('filter_temp_cold'),
-                  label: 'Dingin',
-                  value: TemperatureFilter.cold,
-                ),
+                for (final item in const [
+                  (Key('filter_temp_all'), 'Semua', TemperatureFilter.all),
+                  (Key('filter_temp_hot'), 'Panas', TemperatureFilter.hot),
+                  (Key('filter_temp_cold'), 'Dingin', TemperatureFilter.cold),
+                ])
+                  _buildChip(
+                    key: item.$1,
+                    label: item.$2,
+                    selected: _selectedTemperature == item.$3,
+                    onSelected: () =>
+                        setState(() => _selectedTemperature = item.$3),
+                  ),
               ],
             ),
             const SizedBox(height: 28),
-
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     key: const Key('filter_reset_button'),
-                    onPressed: _resetChoices,
+                    onPressed: () => setState(() {
+                      _selectedType = BeverageTypeFilter.all;
+                      _selectedTemperature = TemperatureFilter.all;
+                    }),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colorScheme.primary,
                       side: BorderSide(color: colorScheme.secondary),
@@ -164,7 +131,10 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
                   flex: 2,
                   child: ElevatedButton(
                     key: const Key('filter_apply_button'),
-                    onPressed: _applyAndClose,
+                    onPressed: () {
+                      widget.onApply(_selectedType, _selectedTemperature);
+                      Navigator.of(context).pop();
+                    },
                     child: const Text('Terapkan Filter'),
                   ),
                 ),
@@ -176,69 +146,32 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
     );
   }
 
-  Widget _buildTypeChip({
+  Widget _buildChip({
     required Key key,
     required String label,
-    required BeverageTypeFilter value,
+    required bool selected,
+    required VoidCallback onSelected,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isSelected = _selectedType == value;
 
     return ChoiceChip(
       key: key,
       label: Text(label),
-      selected: isSelected,
+      selected: selected,
       selectedColor: colorScheme.primary,
       backgroundColor: theme.scaffoldBackgroundColor,
       checkmarkColor: colorScheme.onPrimary,
       labelStyle: TextStyle(
-        color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+        color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
         fontWeight: FontWeight.w600,
       ),
       side: BorderSide(
-        color: isSelected
+        color: selected
             ? colorScheme.primary
             : colorScheme.tertiary.withValues(alpha: 0.45),
       ),
-      onSelected: (_) {
-        setState(() {
-          _selectedType = value;
-        });
-      },
-    );
-  }
-
-  Widget _buildTemperatureChip({
-    required Key key,
-    required String label,
-    required TemperatureFilter value,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isSelected = _selectedTemperature == value;
-
-    return ChoiceChip(
-      key: key,
-      label: Text(label),
-      selected: isSelected,
-      selectedColor: colorScheme.primary,
-      backgroundColor: theme.scaffoldBackgroundColor,
-      checkmarkColor: colorScheme.onPrimary,
-      labelStyle: TextStyle(
-        color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-        fontWeight: FontWeight.w600,
-      ),
-      side: BorderSide(
-        color: isSelected
-            ? colorScheme.primary
-            : colorScheme.tertiary.withValues(alpha: 0.45),
-      ),
-      onSelected: (_) {
-        setState(() {
-          _selectedTemperature = value;
-        });
-      },
+      onSelected: (_) => onSelected(),
     );
   }
 }

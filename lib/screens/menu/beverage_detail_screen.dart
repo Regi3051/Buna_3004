@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_strings.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/favorite_provider.dart';
+import '../../widgets/beverage_card.dart';
 
-/// Halaman detail katalog minuman yang menampilkan informasi, deskripsi,
-/// dan komposisi dari minuman terpilih.
+/// Halaman detail katalog minuman yang menampilkan deskripsi dan komposisi.
 class BeverageDetailScreen extends StatelessWidget {
   const BeverageDetailScreen({
     super.key,
@@ -17,37 +16,25 @@ class BeverageDetailScreen extends StatelessWidget {
   final CoffeeModel beverage;
   final String? heroTag;
 
-  static const Color _lightHeartColor = Color(0xFFC62828);
-  static const Color _darkHeartColor = Color(0xFFEF5350);
-
-  /// Membuat rute dengan animasi Fade + Slide yang halus beserta animasi reverse.
-  static Route<void> route(
-    CoffeeModel beverage, {
-    String? heroTag,
-  }) {
+  static Route<void> route(CoffeeModel beverage, {String? heroTag}) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 280),
       reverseTransitionDuration: const Duration(milliseconds: 240),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return BeverageDetailScreen(
-          beverage: beverage,
-          heroTag: heroTag,
-        );
-      },
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curvedAnimation = CurvedAnimation(
+      pageBuilder: (_, _, _) =>
+          BeverageDetailScreen(beverage: beverage, heroTag: heroTag),
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
           reverseCurve: Curves.easeInCubic,
         );
-
         return FadeTransition(
-          opacity: curvedAnimation,
+          opacity: curved,
           child: SlideTransition(
             position: Tween<Offset>(
               begin: const Offset(0, 0.06),
               end: Offset.zero,
-            ).animate(curvedAnimation),
+            ).animate(curved),
             child: child,
           ),
         );
@@ -59,17 +46,18 @@ class BeverageDetailScreen extends StatelessWidget {
     context
         .read<FavoriteProvider>()
         .toggleFavorite(beverage.uniqueId, beverage: beverage);
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 1),
-        content: Text(
-          currentlyFav
-              ? '${beverage.title} dihapus dari Favorite'
-              : '${beverage.title} ditambahkan ke Favorite',
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 1),
+          content: Text(
+            currentlyFav
+                ? '${beverage.title} dihapus dari Favorite'
+                : '${beverage.title} ditambahkan ke Favorite',
+          ),
         ),
-      ),
-    );
+      );
   }
 
   @override
@@ -77,11 +65,11 @@ class BeverageDetailScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    final activeHeartColor = theme.brightness == Brightness.dark
-        ? _darkHeartColor
-        : _lightHeartColor;
     final isFavorite =
         context.watch<FavoriteProvider>().isFavorite(beverage.uniqueId);
+    final activeHeartColor = theme.brightness == Brightness.dark
+        ? const Color(0xFFEF5350)
+        : const Color(0xFFC62828);
 
     final typeLabel = beverage.beverageType == BeverageType.coffee
         ? 'Coffee'
@@ -91,36 +79,6 @@ class BeverageDetailScreen extends StatelessWidget {
     final sourceLabel = beverage.sourceCategory == SourceCategory.hotEndpoint
         ? 'Hot Endpoint Catalog'
         : 'Iced Endpoint Catalog';
-    final resolvedHeroTag = heroTag ?? 'beverage-detail-${beverage.uniqueId}';
-
-    final heroImage = ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: SizedBox(
-        height: 280,
-        width: double.infinity,
-        child: beverage.image.isEmpty
-            ? _DetailImageFallback(colorScheme: colorScheme)
-            : Image.network(
-                beverage.image,
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) {
-                    return child;
-                  }
-                  return Container(
-                    color: colorScheme.surface,
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                  );
-                },
-                errorBuilder: (_, _, _) =>
-                    _DetailImageFallback(colorScheme: colorScheme),
-              ),
-      ),
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -156,14 +114,25 @@ class BeverageDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Gambar utama dengan Hero Animation dan gesture double-tap
             GestureDetector(
               key: const Key('detail_image_double_tap'),
               onDoubleTap: () =>
                   _toggleFavoriteWithFeedback(context, isFavorite),
               child: Hero(
-                tag: resolvedHeroTag,
-                child: heroImage,
+                tag: heroTag ?? 'beverage-detail-${beverage.uniqueId}',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: SizedBox(
+                    height: 280,
+                    width: double.infinity,
+                    child: BeverageNetworkImage(
+                      imageUrl: beverage.image,
+                      fallbackLogoSize: 64,
+                      loadingStrokeWidth: 2.5,
+                      fallbackBackgroundColor: colorScheme.surface,
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -175,8 +144,6 @@ class BeverageDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-
-            // Nama minuman dan label kategori + suhu
             Text(
               beverage.title,
               style: textTheme.headlineSmall?.copyWith(
@@ -190,22 +157,17 @@ class BeverageDetailScreen extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _DetailChip(
-                  label: typeLabel,
-                  backgroundColor: colorScheme.primary,
-                  textColor: colorScheme.onPrimary,
-                ),
-                _DetailChip(
-                  label: temperatureLabel,
-                  backgroundColor: colorScheme.tertiary.withValues(alpha: 0.25),
-                  textColor: colorScheme.onSurface,
+                _chip(typeLabel, colorScheme.primary, colorScheme.onPrimary),
+                _chip(
+                  temperatureLabel,
+                  colorScheme.tertiary.withValues(alpha: 0.25),
+                  colorScheme.onSurface,
                 ),
               ],
             ),
             const SizedBox(height: 24),
-
-            // Deskripsi dari API
-            _SectionCard(
+            _sectionCard(
+              context,
               title: 'Deskripsi',
               child: Text(
                 beverage.description.isEmpty
@@ -215,9 +177,8 @@ class BeverageDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-
-            // Daftar Komposisi / Ingredients dari API
-            _SectionCard(
+            _sectionCard(
+              context,
               title: 'Komposisi (Ingredients)',
               child: beverage.ingredients.isEmpty
                   ? Text(
@@ -229,45 +190,37 @@ class BeverageDetailScreen extends StatelessWidget {
                   : Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: beverage.ingredients
-                          .map(
-                            (ingredient) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.scaffoldBackgroundColor,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: colorScheme.tertiary
-                                      .withValues(alpha: 0.35),
-                                ),
-                              ),
-                              child: Text(
-                                ingredient,
-                                style: textTheme.bodyMedium,
+                      children: [
+                        for (final ingredient in beverage.ingredients)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.scaffoldBackgroundColor,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: colorScheme.tertiary
+                                    .withValues(alpha: 0.35),
                               ),
                             ),
-                          )
-                          .toList(),
+                            child: Text(ingredient, style: textTheme.bodyMedium),
+                          ),
+                      ],
                     ),
             ),
             const SizedBox(height: 16),
-
-            // Informasi klasifikasi katalog minuman
-            _SectionCard(
+            _sectionCard(
+              context,
               title: 'Informasi Katalog',
               child: Column(
                 children: [
-                  _CatalogInfoRow(label: 'Jenis Minuman', value: typeLabel),
+                  _infoRow(context, 'Jenis Minuman', typeLabel),
                   const SizedBox(height: 8),
-                  _CatalogInfoRow(
-                    label: 'Suhu Penyajian',
-                    value: temperatureLabel,
-                  ),
+                  _infoRow(context, 'Suhu Penyajian', temperatureLabel),
                   const SizedBox(height: 8),
-                  _CatalogInfoRow(label: 'Sumber Data', value: sourceLabel),
+                  _infoRow(context, 'Sumber Data', sourceLabel),
                 ],
               ),
             ),
@@ -276,147 +229,65 @@ class BeverageDetailScreen extends StatelessWidget {
       ),
     );
   }
-}
 
-class _CatalogInfoRow extends StatelessWidget {
-  const _CatalogInfoRow({
-    required this.label,
-    required this.value,
-  });
+  Widget _chip(String label, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      );
 
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget _infoRow(BuildContext context, String label, String value) {
     final textTheme = Theme.of(context).textTheme;
-
     return Row(
       children: [
         Expanded(
           child: Text(
             label,
-            style: textTheme.bodyMedium?.copyWith(color: colorScheme.secondary),
+            style: textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.secondary,
+            ),
           ),
         ),
         Text(
           value,
-          style: textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     );
   }
-}
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.title,
-    required this.child,
-  });
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _sectionCard(
+    BuildContext context, {
+    required String title,
+    required Widget child,
+  }) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: colorScheme.tertiary.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: textTheme.titleMedium?.copyWith(
-              color: colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _DetailImageFallback extends StatelessWidget {
-  const _DetailImageFallback({required this.colorScheme});
-
-  final ColorScheme colorScheme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: colorScheme.surface,
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: SizedBox(
+          width: double.infinity,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.asset(
-                  AppStrings.logoAssetPath,
-                  width: 64,
-                  height: 64,
-                  fit: BoxFit.cover,
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Gambar tidak tersedia',
-                style: TextStyle(color: colorScheme.secondary),
-              ),
+              const SizedBox(height: 12),
+              child,
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailChip extends StatelessWidget {
-  const _DetailChip({
-    required this.label,
-    required this.backgroundColor,
-    required this.textColor,
-  });
-
-  final String label;
-  final Color backgroundColor;
-  final Color textColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: textColor,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
         ),
       ),
     );

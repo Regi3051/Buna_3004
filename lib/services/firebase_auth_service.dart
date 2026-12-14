@@ -16,20 +16,16 @@ class AuthException implements Exception {
 /// Kontrak gateway autentikasi agar [FirebaseAuthService] mudah diuji dengan fake/mock.
 abstract class AuthGateway {
   Stream<UserModel?> authStateChanges();
-
   UserModel? get currentUser;
-
   Future<UserModel> signInWithEmailAndPassword({
     required String email,
     required String password,
   });
-
   Future<UserModel> createUserWithEmailAndPassword({
     required String fullName,
     required String email,
     required String password,
   });
-
   Future<void> signOut();
 }
 
@@ -40,10 +36,25 @@ class FirebaseAuthGateway implements AuthGateway {
 
   final FirebaseAuth _firebaseAuth;
 
+  static const _errorMessages = {
+    'invalid-email': 'Format email tidak valid.',
+    'user-not-found': 'Akun dengan email ini belum terdaftar.',
+    'wrong-password': 'Email atau password salah.',
+    'invalid-credential': 'Email atau password salah.',
+    'email-already-in-use':
+        'Email sudah terdaftar. Silakan login atau gunakan email lain.',
+    'weak-password': 'Password terlalu lemah. Gunakan minimal 6 karakter.',
+    'user-disabled': 'Akun ini telah dinonaktifkan.',
+    'too-many-requests': 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.',
+    'network-request-failed':
+        'Tidak dapat terhubung ke server Firebase. Periksa koneksi internet Anda.',
+    'operation-not-allowed':
+        'Metode login Email/Password belum diaktifkan di Firebase Console.',
+  };
+
   @override
-  Stream<UserModel?> authStateChanges() {
-    return _firebaseAuth.authStateChanges().map(_mapFirebaseUser);
-  }
+  Stream<UserModel?> authStateChanges() =>
+      _firebaseAuth.authStateChanges().map(_mapFirebaseUser);
 
   @override
   UserModel? get currentUser => _mapFirebaseUser(_firebaseAuth.currentUser);
@@ -54,11 +65,11 @@ class FirebaseAuthGateway implements AuthGateway {
     required String password,
   }) async {
     try {
-      final credential = await _firebaseAuth.signInWithEmailAndPassword(
+      final cred = await _firebaseAuth.signInWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
-      final user = _mapFirebaseUser(credential.user);
+      final user = _mapFirebaseUser(cred.user);
       if (user == null) {
         throw const AuthException('Data pengguna tidak ditemukan.');
       }
@@ -75,27 +86,25 @@ class FirebaseAuthGateway implements AuthGateway {
     required String password,
   }) async {
     try {
-      final normalizedName = fullName.trim();
-      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+      final name = fullName.trim();
+      final cred = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
-      final firebaseUser = credential.user;
-      if (firebaseUser == null) {
+      final fbUser = cred.user;
+      if (fbUser == null) {
         throw const AuthException('Gagal membuat akun pengguna.');
       }
-
-      if (normalizedName.isNotEmpty) {
-        await firebaseUser.updateDisplayName(normalizedName);
-        await firebaseUser.reload();
+      if (name.isNotEmpty) {
+        await fbUser.updateDisplayName(name);
+        await fbUser.reload();
       }
-
-      final refreshed = _firebaseAuth.currentUser ?? firebaseUser;
+      final refreshed = _firebaseAuth.currentUser ?? fbUser;
       return UserModel(
         uid: refreshed.uid,
-        fullName: (refreshed.displayName?.trim().isNotEmpty == true)
+        fullName: refreshed.displayName?.trim().isNotEmpty == true
             ? refreshed.displayName!.trim()
-            : normalizedName,
+            : name,
         email: refreshed.email ?? email.trim(),
       );
     } on FirebaseAuthException catch (e) {
@@ -109,88 +118,53 @@ class FirebaseAuthGateway implements AuthGateway {
   static UserModel? _mapFirebaseUser(User? user) {
     if (user == null) return null;
     final email = user.email ?? '';
-    final displayName = user.displayName?.trim();
-    final fallbackName =
-        email.contains('@') ? email.split('@').first : 'Pengguna Buna';
+    final name = user.displayName?.trim() ?? '';
     return UserModel(
       uid: user.uid,
-      fullName: (displayName != null && displayName.isNotEmpty)
-          ? displayName
-          : fallbackName,
+      fullName: name.isNotEmpty
+          ? name
+          : (email.contains('@') ? email.split('@').first : 'Pengguna Buna'),
       email: email,
     );
   }
 
-  /// Mengubah kode galat FirebaseAuth menjadi pesan Bahasa Indonesia yang jelas.
-  static String mapFirebaseErrorCode(String code) {
-    switch (code) {
-      case 'invalid-email':
-        return 'Format email tidak valid.';
-      case 'user-not-found':
-        return 'Akun dengan email ini belum terdaftar.';
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Email atau password salah.';
-      case 'email-already-in-use':
-        return 'Email sudah terdaftar. Silakan login atau gunakan email lain.';
-      case 'weak-password':
-        return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
-      case 'user-disabled':
-        return 'Akun ini telah dinonaktifkan.';
-      case 'too-many-requests':
-        return 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.';
-      case 'network-request-failed':
-        return 'Tidak dapat terhubung ke server Firebase. Periksa koneksi internet Anda.';
-      case 'operation-not-allowed':
-        return 'Metode login Email/Password belum diaktifkan di Firebase Console.';
-      default:
-        return 'Terjadi kesalahan autentikasi. Silakan coba lagi.';
-    }
-  }
+  static String mapFirebaseErrorCode(String code) =>
+      _errorMessages[code] ?? 'Terjadi kesalahan autentikasi. Silakan coba lagi.';
 }
 
-/// Service autentikasi berbasis Firebase Authentication dan penyimpanan
-/// profil non-sensitif (UID, nama, email) di SQLite.
+/// Service autentikasi Firebase + penyimpanan profil non-sensitif di SQLite.
 class FirebaseAuthService {
   FirebaseAuthService({
     this.gateway,
     LocalDatabaseService? databaseHelper,
-  }) : _databaseHelper = databaseHelper ?? LocalDatabaseService.instance;
+  }) : _db = databaseHelper ?? LocalDatabaseService.instance;
 
   final AuthGateway? gateway;
-  final LocalDatabaseService _databaseHelper;
+  final LocalDatabaseService _db;
 
-  AuthGateway get _resolvedGateway => gateway ?? FirebaseAuthGateway();
+  AuthGateway get _gateway => gateway ?? FirebaseAuthGateway();
+  UserModel? get currentUser => _gateway.currentUser;
 
   Stream<UserModel?> authStateChanges() {
-    return _resolvedGateway.authStateChanges().asyncMap((user) async {
+    return _gateway.authStateChanges().asyncMap((user) async {
       if (user == null) return null;
-      final saved = await _databaseHelper.getUserByUid(user.uid);
-      final merged = UserModel(
-        uid: user.uid,
-        fullName: user.fullName.isNotEmpty
-            ? user.fullName
-            : (saved?.fullName ?? ''),
-        email: user.email.isNotEmpty ? user.email : (saved?.email ?? ''),
-      );
-      await _databaseHelper.upsertUser(merged);
+      final merged = await _mergeSavedProfile(user);
+      await _db.upsertUser(merged);
       return merged;
     });
   }
-
-  UserModel? get currentUser => _resolvedGateway.currentUser;
 
   Future<UserModel> registerWithEmail({
     required String fullName,
     required String email,
     required String password,
   }) async {
-    final user = await _resolvedGateway.createUserWithEmailAndPassword(
+    final user = await _gateway.createUserWithEmailAndPassword(
       fullName: fullName,
       email: email,
       password: password,
     );
-    await _databaseHelper.upsertUser(user);
+    await _db.upsertUser(user);
     return user;
   }
 
@@ -198,21 +172,24 @@ class FirebaseAuthService {
     required String email,
     required String password,
   }) async {
-    final user = await _resolvedGateway.signInWithEmailAndPassword(
+    final user = await _gateway.signInWithEmailAndPassword(
       email: email,
       password: password,
     );
-    final saved = await _databaseHelper.getUserByUid(user.uid);
-    final resolved = UserModel(
-      uid: user.uid,
-      fullName: user.fullName.isNotEmpty
-          ? user.fullName
-          : (saved?.fullName ?? ''),
-      email: user.email,
-    );
-    await _databaseHelper.upsertUser(resolved);
+    final resolved = await _mergeSavedProfile(user);
+    await _db.upsertUser(resolved);
     return resolved;
   }
 
-  Future<void> logout() => _resolvedGateway.signOut();
+  Future<void> logout() => _gateway.signOut();
+
+  Future<UserModel> _mergeSavedProfile(UserModel user) async {
+    final saved = await _db.getUserByUid(user.uid);
+    return UserModel(
+      uid: user.uid,
+      fullName:
+          user.fullName.isNotEmpty ? user.fullName : (saved?.fullName ?? ''),
+      email: user.email.isNotEmpty ? user.email : (saved?.email ?? ''),
+    );
+  }
 }

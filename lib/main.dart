@@ -15,19 +15,14 @@ import 'screens/main_navigation_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final firebaseReady = await _initializeFirebase();
-  runApp(BunaApp(firebaseReady: firebaseReady));
-}
-
-Future<bool> _initializeFirebase() async {
+  var firebaseReady = true;
   try {
     await Firebase.initializeApp();
-    return true;
   } catch (_) {
-    // Konfigurasi Firebase (google-services.json / firebase_options.dart)
-    // belum dipasang oleh pengguna.
-    return false;
+    // Konfigurasi Firebase belum dipasang oleh pengguna.
+    firebaseReady = false;
   }
+  runApp(BunaApp(firebaseReady: firebaseReady));
 }
 
 /// Root widget aplikasi Buna.
@@ -53,49 +48,40 @@ class BunaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider<ThemeProvider>(
+        ChangeNotifierProvider(
           create: (_) => (themeProvider ?? ThemeProvider())..loadTheme(),
         ),
-        ChangeNotifierProvider<AuthProvider>(
-          create: (_) => authProvider ?? AuthProvider(),
-        ),
-        ChangeNotifierProvider<CoffeeProvider>(
+        ChangeNotifierProvider(create: (_) => authProvider ?? AuthProvider()),
+        ChangeNotifierProvider(
           create: (_) => coffeeProvider ?? CoffeeProvider(),
         ),
-        ChangeNotifierProvider<FilterProvider>(
+        ChangeNotifierProvider(
           create: (_) => filterProvider ?? FilterProvider(),
         ),
         ChangeNotifierProxyProvider2<AuthProvider, CoffeeProvider,
             FavoriteProvider>(
           create: (_) => favoriteProvider ?? FavoriteProvider(),
-          update: (_, auth, coffee, favorites) {
-            final target = favorites ?? FavoriteProvider();
-            target.syncUser(auth.currentUser?.uid);
-            target.updateCatalog(coffee.beverages);
-            return target;
-          },
+          update: (_, auth, coffee, favorites) =>
+              (favorites ?? FavoriteProvider())
+                ..syncUser(auth.currentUser?.uid)
+                ..updateCatalog(coffee.beverages),
         ),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, theme, _) {
-          return MaterialApp(
-            title: AppStrings.appName,
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: theme.themeMode,
-            home: firebaseReady
-                ? const _AuthGate()
-                : const _FirebaseSetupGuideScreen(),
-          );
-        },
+      builder: (context, _) => MaterialApp(
+        title: AppStrings.appName,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: context.watch<ThemeProvider>().themeMode,
+        home: firebaseReady
+            ? const _AuthGate()
+            : const _FirebaseSetupGuideScreen(),
       ),
     );
   }
 }
 
-/// Menentukan halaman yang dapat diakses langsung melalui `StreamBuilder`
-/// pada stream Firebase `authStateChanges()`.
+/// Menentukan akses halaman utama lewat stream `authStateChanges()`.
 class _AuthGate extends StatefulWidget {
   const _AuthGate();
 
@@ -105,61 +91,46 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   late final Stream<UserModel?> _authStream;
-  UserModel? _initialUser;
+  late final UserModel? _initialUser;
 
   @override
   void initState() {
     super.initState();
-    final authProvider = context.read<AuthProvider>();
-    _initialUser = authProvider.currentUser;
-    _authStream = authProvider.authStateChanges();
+    final auth = context.read<AuthProvider>();
+    _initialUser = auth.currentUser;
+    _authStream = auth.authStateChanges();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return StreamBuilder<UserModel?>(
       stream: _authStream,
       initialData: _initialUser,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: Center(
-              child: CircularProgressIndicator(
-                color: theme.colorScheme.primary,
-              ),
-            ),
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        final activeUser = snapshot.data;
-        if (activeUser != null) {
-          return MainNavigationScreen(
-            key: ValueKey('main_nav_${activeUser.uid}'),
-          );
-        }
-
-        return const LoginScreen();
+        final user = snapshot.data;
+        if (user == null) return const LoginScreen();
+        return MainNavigationScreen(key: ValueKey('main_nav_${user.uid}'));
       },
     );
   }
 }
 
-/// Layar informasi apabila file konfigurasi Firebase belum tersedia di proyek.
 class _FirebaseSetupGuideScreen extends StatelessWidget {
   const _FirebaseSetupGuideScreen();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
+    final textTheme = Theme.of(context).textTheme;
+    final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -184,7 +155,7 @@ class _FirebaseSetupGuideScreen extends StatelessWidget {
                       Text(
                         'Konfigurasi Firebase Diperlukan',
                         style: textTheme.headlineSmall?.copyWith(
-                          color: colorScheme.primary,
+                          color: primary,
                           fontWeight: FontWeight.w700,
                         ),
                         textAlign: TextAlign.center,

@@ -6,16 +6,11 @@ import '../../providers/favorite_provider.dart';
 import '../../widgets/beverage_card.dart';
 import '../menu/beverage_detail_screen.dart';
 
-/// Halaman daftar minuman favorit pengguna yang disimpan langsung di SQLite
-/// per Firebase UID.
+/// Halaman daftar minuman favorit pengguna langsung dari SQLite per Firebase UID.
 class FavoriteScreen extends StatelessWidget {
   const FavoriteScreen({super.key});
 
-  void _openDetail(
-    BuildContext context,
-    CoffeeModel beverage, {
-    required String heroTag,
-  }) {
+  void _openDetail(BuildContext context, CoffeeModel beverage, String heroTag) {
     Navigator.of(context).push(
       BeverageDetailScreen.route(beverage, heroTag: heroTag),
     );
@@ -25,85 +20,66 @@ class FavoriteScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final favoriteProvider = context.watch<FavoriteProvider>();
     final favorites = favoriteProvider.favorites;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Favorites'),
-      ),
-      body: _buildBody(
-        context: context,
-        favoriteProvider: favoriteProvider,
-        favorites: favorites,
-      ),
+      appBar: AppBar(title: const Text('My Favorites')),
+      body: (!favoriteProvider.isLoaded && favorites.isEmpty)
+          ? Center(
+              child: CircularProgressIndicator(color: colorScheme.primary),
+            )
+          : favorites.isEmpty
+              ? const _EmptyFavoritesState()
+              : _buildList(context, favorites, favoriteProvider.migrationNotice),
     );
   }
 
-  Widget _buildBody({
-    required BuildContext context,
-    required FavoriteProvider favoriteProvider,
-    required List<CoffeeModel> favorites,
-  }) {
+  Widget _buildList(
+    BuildContext context,
+    List<CoffeeModel> favorites,
+    String? notice,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
-
-    if (!favoriteProvider.isLoaded && favorites.isEmpty) {
-      return Center(
-        child: CircularProgressIndicator(color: colorScheme.primary),
-      );
-    }
-
-    if (favorites.isEmpty) {
-      return const _EmptyFavoritesState();
-    }
-
-    final notice = favoriteProvider.migrationNotice;
 
     return Column(
       children: [
         if (notice != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Container(
+            child: Card(
               key: const Key('favorite_migration_notice'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: colorScheme.tertiary.withValues(alpha: 0.45),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 18,
-                    color: colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      notice,
-                      style: Theme.of(context).textTheme.bodySmall,
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: colorScheme.primary,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        notice,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              const horizontalPadding = 16.0;
+              const padding = 16.0;
               final availableWidth =
-                  (constraints.maxWidth - horizontalPadding * 2).clamp(
-                200.0,
-                2000.0,
-              );
+                  (constraints.maxWidth - padding * 2).clamp(200.0, 2000.0);
 
               return GridView.builder(
-                padding: const EdgeInsets.all(horizontalPadding),
+                padding: const EdgeInsets.all(padding),
                 itemCount: favorites.length,
                 gridDelegate: BeverageCard.gridDelegateFor(
                   context,
@@ -113,7 +89,6 @@ class FavoriteScreen extends StatelessWidget {
                   final beverage = favorites[index];
                   final heroTag = 'favorite_${beverage.uniqueId}';
 
-                  // Gesture swipe (Dismissible) selain tap untuk menghapus dari Favorite
                   return Dismissible(
                     key: ValueKey('dismiss_fav_${beverage.uniqueId}'),
                     direction: DismissDirection.endToStart,
@@ -148,16 +123,16 @@ class FavoriteScreen extends StatelessWidget {
                       context
                           .read<FavoriteProvider>()
                           .removeFavorite(beverage.uniqueId);
-                      final messenger = ScaffoldMessenger.of(context);
-                      messenger.hideCurrentSnackBar();
-                      messenger.showSnackBar(
-                        SnackBar(
-                          duration: const Duration(seconds: 2),
-                          content: Text(
-                            '${beverage.title} dihapus dari Favorite',
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            duration: const Duration(seconds: 2),
+                            content: Text(
+                              '${beverage.title} dihapus dari Favorite',
+                            ),
                           ),
-                        ),
-                      );
+                        );
                     },
                     child: BeverageCard(
                       beverage: beverage,
@@ -169,8 +144,7 @@ class FavoriteScreen extends StatelessWidget {
                       onRemoveTap: () => context
                           .read<FavoriteProvider>()
                           .removeFavorite(beverage.uniqueId),
-                      onTap: () =>
-                          _openDetail(context, beverage, heroTag: heroTag),
+                      onTap: () => _openDetail(context, beverage, heroTag),
                     ),
                   );
                 },
@@ -226,9 +200,7 @@ class _EmptyFavoritesState extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Save your favorite drinks and find them here.',
-              style: textTheme.bodyMedium?.copyWith(
-                color: colorScheme.secondary,
-              ),
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.secondary),
               textAlign: TextAlign.center,
             ),
           ],

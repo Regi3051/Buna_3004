@@ -30,32 +30,28 @@ class _MenuScreenState extends State<MenuScreen> {
     });
   }
 
-  void _openDetail(CoffeeModel beverage, {required String heroTag}) {
+  void _openDetail(CoffeeModel beverage, String heroTag) {
     Navigator.of(context).push(
       BeverageDetailScreen.route(beverage, heroTag: heroTag),
     );
   }
 
   void _openFilterSheet() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final filterProvider = context.read<FilterProvider>();
-
+    final filter = context.read<FilterProvider>();
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => FilterMenuBottomSheet(
-        initialTypeFilter: filterProvider.typeFilter,
-        initialTemperatureFilter: filterProvider.temperatureFilter,
-        onApply: (typeFilter, temperatureFilter) {
-          context.read<FilterProvider>().applyFilters(
-                typeFilter: typeFilter,
-                temperatureFilter: temperatureFilter,
-              );
-        },
+        initialTypeFilter: filter.typeFilter,
+        initialTemperatureFilter: filter.temperatureFilter,
+        onApply: (typeFilter, temperatureFilter) =>
+            context.read<FilterProvider>().applyFilters(
+                  typeFilter: typeFilter,
+                  temperatureFilter: temperatureFilter,
+                ),
       ),
     );
   }
@@ -67,7 +63,6 @@ class _MenuScreenState extends State<MenuScreen> {
     final filterProvider = context.watch<FilterProvider>();
     final favoriteProvider = context.watch<FavoriteProvider>();
     final hasActiveFilter = filterProvider.hasActiveFilter;
-    final activeFilterCount = filterProvider.activeFilterCount;
 
     return Scaffold(
       appBar: AppBar(
@@ -99,7 +94,7 @@ class _MenuScreenState extends State<MenuScreen> {
                 isLabelVisible: hasActiveFilter,
                 backgroundColor: colorScheme.primary,
                 textColor: colorScheme.onPrimary,
-                label: Text('$activeFilterCount'),
+                label: Text('${filterProvider.activeFilterCount}'),
                 child: Icon(
                   Icons.tune_rounded,
                   color: hasActiveFilter
@@ -189,22 +184,19 @@ class _MenuScreenState extends State<MenuScreen> {
           onRefresh: () => context.read<CoffeeProvider>().fetchAllBeverages(),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              const horizontalPadding = 16.0;
+              const padding = 16.0;
               final availableWidth =
-                  (constraints.maxWidth - horizontalPadding * 2).clamp(
-                200.0,
-                2000.0,
-              );
+                  (constraints.maxWidth - padding * 2).clamp(200.0, 2000.0);
 
               return GridView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(horizontalPadding),
+                padding: const EdgeInsets.all(padding),
                 itemCount: visibleBeverages.length,
                 gridDelegate: BeverageCard.gridDelegateFor(
                   context,
                   availableWidth: availableWidth,
                 ),
-                itemBuilder: (context, index) {
+                itemBuilder: (_, index) {
                   final beverage = visibleBeverages[index];
                   final heroTag = 'menu_${beverage.uniqueId}';
                   return BeverageCard(
@@ -214,7 +206,7 @@ class _MenuScreenState extends State<MenuScreen> {
                     onFavoriteTap: () => context
                         .read<FavoriteProvider>()
                         .toggleFavorite(beverage.uniqueId, beverage: beverage),
-                    onTap: () => _openDetail(beverage, heroTag: heroTag),
+                    onTap: () => _openDetail(beverage, heroTag),
                   );
                 },
               );
@@ -255,19 +247,19 @@ class _StateMessage extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               title,
-              style: textTheme.headlineSmall,
+              style: textTheme.headlineSmall?.copyWith(
+                color: colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            Text(
-              message,
-              style: textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
+            Text(message, style: textTheme.bodyMedium, textAlign: TextAlign.center),
             const SizedBox(height: 20),
-            ElevatedButton(
+            ElevatedButton.icon(
               onPressed: onPressed,
-              child: Text(buttonLabel),
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(buttonLabel),
             ),
           ],
         ),

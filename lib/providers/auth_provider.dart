@@ -5,8 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/firebase_auth_service.dart';
 
-/// Provider autentikasi yang mengandalkan `authStateChanges()` dari Firebase
-/// sebagai sumber status login utama tanpa boolean lokal pengganti sesi.
+/// Provider autentikasi berbasis stream `authStateChanges()` Firebase.
 class AuthProvider extends ChangeNotifier {
   AuthProvider({FirebaseAuthService? authService})
       : _authService = authService ?? FirebaseAuthService();
@@ -15,22 +14,17 @@ class AuthProvider extends ChangeNotifier {
 
   Stream<UserModel?>? _broadcastAuthStream;
   StreamSubscription<UserModel?>? _syncSubscription;
-
   UserModel? _streamUser;
   bool _isLoading = false;
   String? _errorMessage;
 
-  /// Mengambil user aktif langsung dari FirebaseAuth.currentUser (atau hasil stream).
   UserModel? get currentUser => _authService.currentUser ?? _streamUser;
-
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  /// Stream `authStateChanges()` tunggal yang stabil untuk `StreamBuilder`.
   Stream<UserModel?> authStateChanges() {
     if (_broadcastAuthStream == null) {
-      _broadcastAuthStream =
-          _authService.authStateChanges().asBroadcastStream();
+      _broadcastAuthStream = _authService.authStateChanges().asBroadcastStream();
       _syncSubscription = _broadcastAuthStream!.listen((user) {
         _streamUser = user;
         notifyListeners();
@@ -39,72 +33,58 @@ class AuthProvider extends ChangeNotifier {
     return _broadcastAuthStream!;
   }
 
-  /// Mendaftarkan akun baru melalui Firebase Authentication Email/Password.
   Future<bool> registerWithEmail({
     required String fullName,
     required String email,
     required String password,
-  }) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
-      await _authService.registerWithEmail(
-        fullName: fullName,
-        email: email,
-        password: password,
+  }) =>
+      _runAuthAction(
+        () => _authService.registerWithEmail(
+          fullName: fullName,
+          email: email,
+          password: password,
+        ),
+        fallbackError: 'Gagal mendaftarkan akun. Silakan coba lagi.',
       );
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
-    } catch (_) {
-      _errorMessage = 'Gagal mendaftarkan akun. Silakan coba lagi.';
-    }
 
-    _isLoading = false;
-    notifyListeners();
-    return false;
-  }
-
-  /// Melakukan login menggunakan Firebase Authentication Email/Password.
   Future<bool> loginWithEmail({
     required String email,
     required String password,
+  }) =>
+      _runAuthAction(
+        () => _authService.loginWithEmail(email: email, password: password),
+        fallbackError: 'Terjadi kesalahan saat login. Silakan coba lagi.',
+      );
+
+  Future<bool> _runAuthAction(
+    Future<Object?> Function() action, {
+    required String fallbackError,
   }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
+    var success = false;
     try {
-      await _authService.loginWithEmail(
-        email: email,
-        password: password,
-      );
-      _isLoading = false;
-      notifyListeners();
-      return true;
+      await action();
+      success = true;
     } on AuthException catch (e) {
       _errorMessage = e.message;
     } catch (_) {
-      _errorMessage = 'Terjadi kesalahan saat login. Silakan coba lagi.';
+      _errorMessage = fallbackError;
     }
 
     _isLoading = false;
     notifyListeners();
-    return false;
+    return success;
   }
 
-  /// Keluar dari sesi Firebase tanpa menghapus Favorite di SQLite atau tema.
   Future<void> logout() => _authService.logout();
 
   void clearError() {
-    if (_errorMessage != null) {
-      _errorMessage = null;
-      notifyListeners();
-    }
+    if (_errorMessage == null) return;
+    _errorMessage = null;
+    notifyListeners();
   }
 
   @override

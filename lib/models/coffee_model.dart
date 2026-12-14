@@ -1,22 +1,13 @@
 import '../core/constants/coffee_metadata.dart';
 
 /// Asal endpoint API tempat data minuman diambil.
-enum SourceCategory {
-  hotEndpoint,
-  icedEndpoint,
-}
+enum SourceCategory { hotEndpoint, icedEndpoint }
 
 /// Jenis minuman berdasarkan bahan utamanya.
-enum BeverageType {
-  coffee,
-  nonCoffee,
-}
+enum BeverageType { coffee, nonCoffee }
 
 /// Karakteristik suhu penyajian minuman yang sebenarnya.
-enum BeverageTemperature {
-  hot,
-  cold,
-}
+enum BeverageTemperature { hot, cold }
 
 /// Model data minuman untuk aplikasi Buna.
 class CoffeeModel {
@@ -42,22 +33,15 @@ class CoffeeModel {
   final BeverageType beverageType;
   final BeverageTemperature temperature;
 
-  /// Membuat objek [CoffeeModel] dari JSON API dan melengkapinya
-  /// dengan uniqueId serta klasifikasi metadata lokal.
   factory CoffeeModel.fromJson(
     Map<String, dynamic> json, {
     SourceCategory sourceCategory = SourceCategory.hotEndpoint,
   }) {
-    final parsedId = _parseId(json['id']);
-    final uniqueId = buildUniqueId(
-      id: parsedId,
-      sourceCategory: sourceCategory,
-    );
+    final id = _parseId(json['id']);
+    final uniqueId = buildUniqueId(id: id, sourceCategory: sourceCategory);
     final title = _parseText(json['title'], fallback: 'Minuman Tanpa Nama');
     final description = _parseText(json['description']);
     final ingredients = _parseIngredients(json['ingredients']);
-    final image = _parseImageUrl(json['image']);
-
     final classification = CoffeeMetadata.classify(
       uniqueId: uniqueId,
       title: title,
@@ -67,38 +51,26 @@ class CoffeeModel {
     );
 
     return CoffeeModel(
-      id: parsedId,
+      id: id,
       uniqueId: uniqueId,
       title: title,
       description: description,
       ingredients: ingredients,
-      image: image,
+      image: _parseImageUrl(json['image']),
       sourceCategory: sourceCategory,
       beverageType: classification.beverageType,
       temperature: classification.temperature,
     );
   }
 
-  /// Menghasilkan ID unik lintas endpoint, misalnya `hot_1` atau `iced_1`.
-  static String buildUniqueId({
-    required int id,
-    required SourceCategory sourceCategory,
-  }) {
-    final prefix =
-        sourceCategory == SourceCategory.hotEndpoint ? 'hot' : 'iced';
-    return '${prefix}_$id';
-  }
-
-  /// Membuat objek [CoffeeModel] minimal dari [uniqueId] ketika data API belum
-  /// tersedia (misalnya saat migrasi ID favorit lama dari SharedPreferences).
+  /// Membuat [CoffeeModel] minimal dari [uniqueId] saat data API belum tersedia.
   factory CoffeeModel.fallbackFromUniqueId(String uniqueId) {
     final normalizedId = uniqueId.trim();
     final sourceCategory = normalizedId.startsWith('iced_')
         ? SourceCategory.icedEndpoint
         : SourceCategory.hotEndpoint;
     final parts = normalizedId.split('_');
-    final parsedId =
-        parts.length >= 2 ? (int.tryParse(parts.last) ?? 0) : 0;
+    final id = parts.length >= 2 ? (int.tryParse(parts.last) ?? 0) : 0;
     final classification = CoffeeMetadata.classify(
       uniqueId: normalizedId,
       title: '',
@@ -108,7 +80,7 @@ class CoffeeModel {
     );
 
     return CoffeeModel(
-      id: parsedId,
+      id: id,
       uniqueId: normalizedId,
       title: normalizedId,
       description: '',
@@ -120,56 +92,40 @@ class CoffeeModel {
     );
   }
 
+  /// Menghasilkan ID unik lintas endpoint (`hot_1` / `iced_1`).
+  static String buildUniqueId({
+    required int id,
+    required SourceCategory sourceCategory,
+  }) {
+    final prefix = sourceCategory == SourceCategory.hotEndpoint ? 'hot' : 'iced';
+    return '${prefix}_$id';
+  }
+
   static int _parseId(dynamic rawId) {
-    if (rawId is int) {
-      return rawId;
-    }
-    if (rawId is num) {
-      return rawId.toInt();
-    }
-    if (rawId is String) {
-      return int.tryParse(rawId.trim()) ?? 0;
-    }
+    if (rawId is num) return rawId.toInt();
+    if (rawId is String) return int.tryParse(rawId.trim()) ?? 0;
     return 0;
   }
 
   static String _parseText(dynamic value, {String fallback = ''}) {
-    if (value == null) {
-      return fallback;
-    }
-    final text = value.toString().trim();
+    final text = value?.toString().trim() ?? '';
     return text.isEmpty ? fallback : text;
   }
 
   static String _parseImageUrl(dynamic value) {
     final raw = _parseText(value);
-    if (raw.isEmpty || raw.toLowerCase() == 'null') {
-      return '';
-    }
+    if (raw.isEmpty || raw.toLowerCase() == 'null') return '';
     final uri = Uri.tryParse(raw);
-    if (uri == null ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty) {
-      return '';
-    }
-    return raw;
+    final isHttp = uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+    return isHttp ? raw : '';
   }
 
-  /// Menangani variasi data ingredients (null, kosong, atau string tunggal).
-  static List<String> _parseIngredients(dynamic rawIngredients) {
-    if (rawIngredients is List) {
-      return rawIngredients
-          .map((item) => item?.toString().trim() ?? '')
-          .where((item) => item.isNotEmpty)
-          .toList();
-    }
-    if (rawIngredients is String) {
-      return rawIngredients
-          .split(',')
-          .map((item) => item.trim())
-          .where((item) => item.isNotEmpty)
-          .toList();
-    }
-    return const [];
+  static List<String> _parseIngredients(dynamic raw) {
+    final items = raw is List
+        ? raw.map((e) => e?.toString().trim() ?? '')
+        : (raw is String ? raw.split(',').map((e) => e.trim()) : const <String>[]);
+    return items.where((e) => e.isNotEmpty).toList();
   }
 }

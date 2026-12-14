@@ -4,10 +4,7 @@ import '../core/constants/app_strings.dart';
 
 /// Header logo lokal dan nama aplikasi Buna pada halaman autentikasi.
 class AuthHeader extends StatelessWidget {
-  const AuthHeader({
-    super.key,
-    required this.subtitle,
-  });
+  const AuthHeader({super.key, required this.subtitle});
 
   final String subtitle;
 
@@ -39,9 +36,7 @@ class AuthHeader extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           subtitle,
-          style: textTheme.bodyMedium?.copyWith(
-            color: colorScheme.secondary,
-          ),
+          style: textTheme.bodyMedium?.copyWith(color: colorScheme.secondary),
           textAlign: TextAlign.center,
         ),
       ],
@@ -49,7 +44,7 @@ class AuthHeader extends StatelessWidget {
   }
 }
 
-/// Pesan kesalahan ringkas untuk form autentikasi.
+/// Banner ringkas untuk menampilkan error pada form autentikasi.
 class AuthErrorBanner extends StatelessWidget {
   const AuthErrorBanner({super.key, required this.message});
 
@@ -57,22 +52,20 @@ class AuthErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final errorColor = Theme.of(context).colorScheme.error;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: colorScheme.error.withValues(alpha: 0.12),
+        color: errorColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: colorScheme.error.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: errorColor.withValues(alpha: 0.4)),
       ),
       child: Text(
         message,
         style: TextStyle(
-          color: colorScheme.error,
+          color: errorColor,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),

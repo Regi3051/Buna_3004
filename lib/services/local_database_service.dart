@@ -7,8 +7,7 @@ import '../models/coffee_model.dart';
 import '../models/user_model.dart';
 
 /// Layanan database SQLite lokal (`buna_database.db`) untuk menyimpan data
-/// pengguna (tanpa password) dan daftar minuman Favorite yang terpisah per
-/// Firebase UID.
+/// pengguna (tanpa password) dan daftar Favorite per Firebase UID.
 class LocalDatabaseService {
   LocalDatabaseService({
     this.databaseFactoryOverride,
@@ -20,9 +19,14 @@ class LocalDatabaseService {
 
   static const String dbName = 'buna_database.db';
   static const int currentDbVersion = 2;
-
   static const String tableUsers = 'users';
   static const String tableFavorites = 'favorites';
+
+  static const _v2FavoriteColumns = {
+    'id', 'user_uid', 'beverage_unique_id', 'title', 'description',
+    'image_url', 'ingredients_json', 'beverage_type', 'temperature',
+    'source_category', 'created_at',
+  };
 
   final DatabaseFactory? databaseFactoryOverride;
   final String? databasePathOverride;
@@ -31,19 +35,12 @@ class LocalDatabaseService {
   Database? _database;
 
   Future<Database> get database async {
-    if (_database != null && _database!.isOpen) {
-      return _database!;
-    }
-    _database = await _initDatabase();
-    return _database!;
-  }
-
-  Future<Database> _initDatabase() async {
+    if (_database != null && _database!.isOpen) return _database!;
     final factory = databaseFactoryOverride ?? databaseFactory;
     final path = databasePathOverride ??
         p.join(await factory.getDatabasesPath(), dbName);
 
-    return factory.openDatabase(
+    _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: databaseVersion,
@@ -52,129 +49,98 @@ class LocalDatabaseService {
         onUpgrade: _onUpgrade,
       ),
     );
+    return _database!;
   }
 
   Future<void> _onCreate(Database db, int version) async {
     await _createUsersTable(db);
-    await _createFavoritesTable(db, tableName: tableFavorites);
+    await _createFavoritesTable(db, tableFavorites);
   }
 
-  /// Mendukung evolusi skema database SQLite antar-versi tanpa menghilangkan
-  /// data pengguna atau daftar Favorite yang sudah tersimpan.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      await _createUsersTable(db);
+    if (oldVersion >= 2) return;
+    await _createUsersTable(db);
 
-      final existingTables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-        [tableFavorites],
-      );
-
-      if (existingTables.isEmpty) {
-        await _createFavoritesTable(db, tableName: tableFavorites);
-        return;
-      }
-
-      final columnsInfo = await db.rawQuery('PRAGMA table_info($tableFavorites)');
-      final columnNames = columnsInfo
-          .map((col) => (col['name'] ?? '').toString())
-          .toSet();
-
-      final hasAllV2Columns = const {
-        'id',
-        'user_uid',
-        'beverage_unique_id',
-        'title',
-        'description',
-        'image_url',
-        'ingredients_json',
-        'beverage_type',
-        'temperature',
-        'source_category',
-        'created_at',
-      }.every(columnNames.contains);
-
-      if (!hasAllV2Columns) {
-        const tempTable = '${tableFavorites}_v2';
-        await _createFavoritesTable(db, tableName: tempTable);
-
-        final oldRows = await db.query(tableFavorites);
-        for (final row in oldRows) {
-          final uid = (row['user_uid'] ?? '').toString();
-          final uniqueId = (row['beverage_unique_id'] ?? '').toString();
-          if (uid.isEmpty || uniqueId.isEmpty) continue;
-
-          final rawTitle = (row['title'] ?? '').toString().trim();
-          final rawCreatedAt = row['created_at'];
-          final createdAt = _normalizeCreatedAt(rawCreatedAt);
-          final defaultSource = uniqueId.startsWith('iced_')
-              ? SourceCategory.icedEndpoint.name
-              : SourceCategory.hotEndpoint.name;
-
-          await db.insert(
-            tempTable,
-            {
-              'user_uid': uid,
-              'beverage_unique_id': uniqueId,
-              'title': rawTitle.isNotEmpty ? rawTitle : uniqueId,
-              'description': (row['description'] ?? '').toString(),
-              'image_url': (row['image_url'] ?? '').toString(),
-              'ingredients_json': (row['ingredients_json'] ?? '[]').toString(),
-              'beverage_type':
-                  (row['beverage_type'] ?? BeverageType.coffee.name).toString(),
-              'temperature': (row['temperature'] ??
-                      (uniqueId.startsWith('iced_')
-                          ? BeverageTemperature.cold.name
-                          : BeverageTemperature.hot.name))
-                  .toString(),
-              'source_category':
-                  (row['source_category'] ?? defaultSource).toString(),
-              'created_at': createdAt,
-            },
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
-        }
-
-        await db.execute('DROP TABLE $tableFavorites');
-        await db.execute('ALTER TABLE $tempTable RENAME TO $tableFavorites');
-      }
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      [tableFavorites],
+    );
+    if (tables.isEmpty) {
+      await _createFavoritesTable(db, tableFavorites);
+      return;
     }
+
+    final cols = await db.rawQuery('PRAGMA table_info($tableFavorites)');
+    final colNames = cols.map((c) => (c['name'] ?? '').toString()).toSet();
+    if (_v2FavoriteColumns.every(colNames.contains)) return;
+
+    const tempTable = '${tableFavorites}_v2';
+    await _createFavoritesTable(db, tempTable);
+
+    for (final row in await db.query(tableFavorites)) {
+      final uid = (row['user_uid'] ?? '').toString();
+      final uniqueId = (row['beverage_unique_id'] ?? '').toString();
+      if (uid.isEmpty || uniqueId.isEmpty) continue;
+
+      final isIced = uniqueId.startsWith('iced_');
+      final title = (row['title'] ?? '').toString().trim();
+      await db.insert(
+        tempTable,
+        {
+          'user_uid': uid,
+          'beverage_unique_id': uniqueId,
+          'title': title.isNotEmpty ? title : uniqueId,
+          'description': (row['description'] ?? '').toString(),
+          'image_url': (row['image_url'] ?? '').toString(),
+          'ingredients_json': (row['ingredients_json'] ?? '[]').toString(),
+          'beverage_type':
+              (row['beverage_type'] ?? BeverageType.coffee.name).toString(),
+          'temperature': (row['temperature'] ??
+                  (isIced
+                      ? BeverageTemperature.cold.name
+                      : BeverageTemperature.hot.name))
+              .toString(),
+          'source_category': (row['source_category'] ??
+                  (isIced
+                      ? SourceCategory.icedEndpoint.name
+                      : SourceCategory.hotEndpoint.name))
+              .toString(),
+          'created_at': _normalizeCreatedAt(row['created_at']),
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    await db.execute('DROP TABLE $tableFavorites');
+    await db.execute('ALTER TABLE $tempTable RENAME TO $tableFavorites');
   }
 
-  Future<void> _createUsersTable(Database db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS $tableUsers (
-        uid TEXT PRIMARY KEY,
-        full_name TEXT NOT NULL,
-        email TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      )
-    ''');
-  }
+  Future<void> _createUsersTable(Database db) => db.execute('''
+    CREATE TABLE IF NOT EXISTS $tableUsers (
+      uid TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
 
-  Future<void> _createFavoritesTable(
-    Database db, {
-    required String tableName,
-  }) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS $tableName (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_uid TEXT NOT NULL,
-        beverage_unique_id TEXT NOT NULL,
-        title TEXT NOT NULL,
-        description TEXT,
-        image_url TEXT,
-        ingredients_json TEXT,
-        beverage_type TEXT,
-        temperature TEXT,
-        source_category TEXT,
-        created_at TEXT,
-        UNIQUE (user_uid, beverage_unique_id)
-      )
-    ''');
-  }
+  Future<void> _createFavoritesTable(Database db, String name) => db.execute('''
+    CREATE TABLE IF NOT EXISTS $name (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_uid TEXT NOT NULL,
+      beverage_unique_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      image_url TEXT,
+      ingredients_json TEXT,
+      beverage_type TEXT,
+      temperature TEXT,
+      source_category TEXT,
+      created_at TEXT,
+      UNIQUE (user_uid, beverage_unique_id)
+    )
+  ''');
 
-  /// Menyimpan atau memperbarui informasi dasar pengguna (tanpa password).
   Future<void> upsertUser(UserModel user) async {
     if (user.uid.isEmpty) return;
     final db = await database;
@@ -185,7 +151,6 @@ class LocalDatabaseService {
     );
   }
 
-  /// Membaca data pengguna berdasarkan Firebase UID menggunakan query berparameter.
   Future<UserModel?> getUserByUid(String uid) async {
     if (uid.isEmpty) return null;
     final db = await database;
@@ -195,12 +160,9 @@ class LocalDatabaseService {
       whereArgs: [uid],
       limit: 1,
     );
-    if (rows.isEmpty) return null;
-    return UserModel.fromMap(rows.first);
+    return rows.isEmpty ? null : UserModel.fromMap(rows.first);
   }
 
-  /// Menambahkan satu item minuman ke tabel `favorites` milik [userUid].
-  /// Duplikasi kombinasi (`user_uid`, `beverage_unique_id`) dicegah oleh constraint UNIQUE.
   Future<int> insertFavorite({
     required String userUid,
     required CoffeeModel beverage,
@@ -209,13 +171,22 @@ class LocalDatabaseService {
     final db = await database;
     return db.insert(
       tableFavorites,
-      _beverageToFavoriteRow(userUid: userUid, beverage: beverage),
+      {
+        'user_uid': userUid,
+        'beverage_unique_id': beverage.uniqueId,
+        'title': beverage.title,
+        'description': beverage.description,
+        'image_url': beverage.image,
+        'ingredients_json': jsonEncode(beverage.ingredients),
+        'beverage_type': beverage.beverageType.name,
+        'temperature': beverage.temperature.name,
+        'source_category': beverage.sourceCategory.name,
+        'created_at': DateTime.now().toIso8601String(),
+      },
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 
-  /// Memperbarui detail metadata minuman favorit yang sudah ada di SQLite
-  /// (digunakan saat melengkapi hasil migrasi ID lama dengan data API).
   Future<int> updateFavoriteMetadata({
     required String userUid,
     required CoffeeModel beverage,
@@ -238,7 +209,6 @@ class LocalDatabaseService {
     );
   }
 
-  /// Mengambil daftar lengkap minuman favorit milik [userUid] dari SQLite.
   Future<List<CoffeeModel>> getFavorites(String userUid) async {
     if (userUid.isEmpty) return const [];
     final db = await database;
@@ -248,14 +218,12 @@ class LocalDatabaseService {
       whereArgs: [userUid],
       orderBy: 'id ASC',
     );
-
     return rows
-        .map(_favoriteRowToCoffeeModel)
+        .map(_rowToCoffeeModel)
         .where((item) => item.uniqueId.isNotEmpty)
         .toList();
   }
 
-  /// Mengambil daftar `beverage_unique_id` favorit milik [userUid].
   Future<List<String>> getFavoriteIds(String userUid) async {
     if (userUid.isEmpty) return const [];
     final db = await database;
@@ -267,12 +235,11 @@ class LocalDatabaseService {
       orderBy: 'id ASC',
     );
     return rows
-        .map((row) => (row['beverage_unique_id'] ?? '').toString())
+        .map((r) => (r['beverage_unique_id'] ?? '').toString())
         .where((id) => id.isNotEmpty)
         .toList();
   }
 
-  /// Menghapus satu minuman favorit milik [userUid] menggunakan query berparameter.
   Future<int> deleteFavorite({
     required String userUid,
     required String beverageUniqueId,
@@ -286,37 +253,16 @@ class LocalDatabaseService {
     );
   }
 
-  Map<String, Object?> _beverageToFavoriteRow({
-    required String userUid,
-    required CoffeeModel beverage,
-  }) {
-    return {
-      'user_uid': userUid,
-      'beverage_unique_id': beverage.uniqueId,
-      'title': beverage.title,
-      'description': beverage.description,
-      'image_url': beverage.image,
-      'ingredients_json': jsonEncode(beverage.ingredients),
-      'beverage_type': beverage.beverageType.name,
-      'temperature': beverage.temperature.name,
-      'source_category': beverage.sourceCategory.name,
-      'created_at': DateTime.now().toIso8601String(),
-    };
-  }
-
-  CoffeeModel _favoriteRowToCoffeeModel(Map<String, Object?> row) {
+  CoffeeModel _rowToCoffeeModel(Map<String, Object?> row) {
     final uniqueId = (row['beverage_unique_id'] ?? '').toString().trim();
-    final id = _extractNumericId(uniqueId);
-    final sourceCategory = _parseSourceCategory(
-      (row['source_category'] ?? '').toString(),
-      uniqueId: uniqueId,
-    );
-    final beverageType = _parseBeverageType(
-      (row['beverage_type'] ?? '').toString(),
-    );
-    final temperature = _parseTemperature(
-      (row['temperature'] ?? '').toString(),
-      fallbackCategory: sourceCategory,
+    final parts = uniqueId.split('_');
+    final id = parts.length >= 2 ? (int.tryParse(parts.last) ?? 0) : 0;
+    final source = _enumOr(
+      SourceCategory.values,
+      row['source_category']?.toString(),
+      uniqueId.startsWith('iced_')
+          ? SourceCategory.icedEndpoint
+          : SourceCategory.hotEndpoint,
     );
 
     return CoffeeModel(
@@ -324,87 +270,53 @@ class LocalDatabaseService {
       uniqueId: uniqueId,
       title: (row['title'] ?? uniqueId).toString(),
       description: (row['description'] ?? '').toString(),
-      ingredients: _decodeIngredientsJson(row['ingredients_json']),
+      ingredients: _decodeIngredients(row['ingredients_json']),
       image: (row['image_url'] ?? '').toString(),
-      sourceCategory: sourceCategory,
-      beverageType: beverageType,
-      temperature: temperature,
+      sourceCategory: source,
+      beverageType: _enumOr(
+        BeverageType.values,
+        row['beverage_type']?.toString(),
+        BeverageType.coffee,
+      ),
+      temperature: _enumOr(
+        BeverageTemperature.values,
+        row['temperature']?.toString(),
+        source == SourceCategory.icedEndpoint
+            ? BeverageTemperature.cold
+            : BeverageTemperature.hot,
+      ),
     );
   }
 
-  static int _extractNumericId(String uniqueId) {
-    final parts = uniqueId.split('_');
-    if (parts.length < 2) return 0;
-    return int.tryParse(parts.last) ?? 0;
+  static T _enumOr<T extends Enum>(List<T> values, String? name, T fallback) {
+    for (final v in values) {
+      if (v.name == name) return v;
+    }
+    return fallback;
   }
 
-  static SourceCategory _parseSourceCategory(
-    String value, {
-    required String uniqueId,
-  }) {
-    if (value == SourceCategory.icedEndpoint.name) {
-      return SourceCategory.icedEndpoint;
-    }
-    if (value == SourceCategory.hotEndpoint.name) {
-      return SourceCategory.hotEndpoint;
-    }
-    return uniqueId.startsWith('iced_')
-        ? SourceCategory.icedEndpoint
-        : SourceCategory.hotEndpoint;
-  }
-
-  static BeverageType _parseBeverageType(String value) {
-    return value == BeverageType.nonCoffee.name
-        ? BeverageType.nonCoffee
-        : BeverageType.coffee;
-  }
-
-  static BeverageTemperature _parseTemperature(
-    String value, {
-    required SourceCategory fallbackCategory,
-  }) {
-    if (value == BeverageTemperature.hot.name) {
-      return BeverageTemperature.hot;
-    }
-    if (value == BeverageTemperature.cold.name) {
-      return BeverageTemperature.cold;
-    }
-    return fallbackCategory == SourceCategory.icedEndpoint
-        ? BeverageTemperature.cold
-        : BeverageTemperature.hot;
-  }
-
-  static List<String> _decodeIngredientsJson(Object? raw) {
-    if (raw == null) return const [];
-    final text = raw.toString().trim();
+  static List<String> _decodeIngredients(Object? raw) {
+    final text = raw?.toString().trim() ?? '';
     if (text.isEmpty) return const [];
     try {
       final decoded = jsonDecode(text);
       if (decoded is List) {
         return decoded
-            .map((item) => item?.toString().trim() ?? '')
-            .where((item) => item.isNotEmpty)
+            .map((e) => e?.toString().trim() ?? '')
+            .where((e) => e.isNotEmpty)
             .toList();
       }
-    } catch (_) {
-      // Abaikan JSON tidak valid agar daftar favorit tetap dapat dimuat.
-    }
+    } catch (_) {}
     return const [];
   }
 
-  static String _normalizeCreatedAt(Object? rawCreatedAt) {
-    if (rawCreatedAt is int) {
-      return DateTime.fromMillisecondsSinceEpoch(rawCreatedAt)
-          .toIso8601String();
+  static String _normalizeCreatedAt(Object? raw) {
+    final ms = raw is int ? raw : int.tryParse((raw ?? '').toString().trim());
+    if (ms != null) {
+      return DateTime.fromMillisecondsSinceEpoch(ms).toIso8601String();
     }
-    if (rawCreatedAt is String && rawCreatedAt.trim().isNotEmpty) {
-      final asInt = int.tryParse(rawCreatedAt.trim());
-      if (asInt != null) {
-        return DateTime.fromMillisecondsSinceEpoch(asInt).toIso8601String();
-      }
-      return rawCreatedAt.trim();
-    }
-    return DateTime.now().toIso8601String();
+    final text = (raw ?? '').toString().trim();
+    return text.isNotEmpty ? text : DateTime.now().toIso8601String();
   }
 
   Future<void> close() async {
