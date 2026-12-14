@@ -34,9 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openDetail(CoffeeModel beverage) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => BeverageDetailScreen(beverage: beverage),
-      ),
+      BeverageDetailScreen.route(beverage),
     );
   }
 

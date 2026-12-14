@@ -300,7 +300,7 @@ void main() {
     expect(find.text('Milk'), findsOneWidget);
 
     // Kembali dari Detail dan uji tab Favorite + Profile
-    await tester.pageBack();
+    await tester.tap(find.byKey(const Key('detail_back_button')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Favorite'));
