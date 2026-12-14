@@ -178,8 +178,10 @@ class _MenuScreenState extends State<MenuScreen> {
                 beverage: beverage,
                 heroTag: heroTag,
                 isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                onFavoriteTap: () =>
-                    favoriteProvider.toggleFavorite(beverage.uniqueId),
+                onFavoriteTap: () => favoriteProvider.toggleFavorite(
+                  beverage.uniqueId,
+                  beverage: beverage,
+                ),
                 onTap: () => _openDetail(beverage, heroTag: heroTag),
               );
             },

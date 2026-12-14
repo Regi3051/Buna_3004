@@ -4,10 +4,15 @@ import 'package:buna_3004/screens/menu/beverage_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_auth_gateway.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('BeverageDetailScreen Katalog, Hero, Gesture, dan Dark Mode', () {
     const blackCoffee = CoffeeModel(
       id: 1,

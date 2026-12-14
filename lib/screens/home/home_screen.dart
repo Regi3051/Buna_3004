@@ -160,8 +160,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       heroTag: heroTag,
                       isFavorite:
                           favoriteProvider.isFavorite(beverage.uniqueId),
-                      onFavoriteTap: () =>
-                          favoriteProvider.toggleFavorite(beverage.uniqueId),
+                      onFavoriteTap: () => favoriteProvider.toggleFavorite(
+                        beverage.uniqueId,
+                        beverage: beverage,
+                      ),
                       onTap: () => _openDetail(beverage, heroTag: heroTag),
                     ),
                   );
@@ -191,8 +193,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   beverage: beverage,
                   heroTag: heroTag,
                   isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                  onFavoriteTap: () =>
-                      favoriteProvider.toggleFavorite(beverage.uniqueId),
+                  onFavoriteTap: () => favoriteProvider.toggleFavorite(
+                    beverage.uniqueId,
+                    beverage: beverage,
+                  ),
                   onTap: () => _openDetail(beverage, heroTag: heroTag),
                 );
               },

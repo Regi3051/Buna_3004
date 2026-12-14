@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:buna_3004/models/user_model.dart';
-import 'package:buna_3004/services/database_helper.dart';
 import 'package:buna_3004/services/firebase_auth_service.dart';
+import 'package:buna_3004/services/local_database_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Gateway palsu in-memory untuk menguji alur Firebase `authStateChanges()`
@@ -109,9 +109,9 @@ class FakeAuthGateway implements AuthGateway {
 
 /// Membuat instance SQLite in-memory tanpa isolate terpisah agar kompatibel
 /// dengan FakeAsync pada `testWidgets`.
-DatabaseHelper createInMemoryDatabaseHelper() {
+LocalDatabaseService createInMemoryDatabaseHelper() {
   sqfliteFfiInit();
-  return DatabaseHelper(
+  return LocalDatabaseService(
     databaseFactoryOverride: databaseFactoryFfiNoIsolate,
     databasePathOverride: inMemoryDatabasePath,
   );

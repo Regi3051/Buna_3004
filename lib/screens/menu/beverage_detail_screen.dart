@@ -54,7 +54,9 @@ class BeverageDetailScreen extends StatelessWidget {
   }
 
   void _toggleFavoriteWithFeedback(BuildContext context, bool currentlyFav) {
-    context.read<FavoriteProvider>().toggleFavorite(beverage.uniqueId);
+    context
+        .read<FavoriteProvider>()
+        .toggleFavorite(beverage.uniqueId, beverage: beverage);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -139,8 +141,9 @@ class BeverageDetailScreen extends StatelessWidget {
                   : Icons.favorite_border_rounded,
               color: isFavorite ? _activeHeartColor : colorScheme.secondary,
             ),
-            onPressed: () =>
-                context.read<FavoriteProvider>().toggleFavorite(beverage.uniqueId),
+            onPressed: () => context
+                .read<FavoriteProvider>()
+                .toggleFavorite(beverage.uniqueId, beverage: beverage),
           ),
         ],
       ),

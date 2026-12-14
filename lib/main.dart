@@ -59,11 +59,13 @@ class BunaApp extends StatelessWidget {
         ChangeNotifierProvider<CoffeeProvider>(
           create: (_) => coffeeProvider ?? CoffeeProvider(),
         ),
-        ChangeNotifierProxyProvider<AuthProvider, FavoriteProvider>(
+        ChangeNotifierProxyProvider2<AuthProvider, CoffeeProvider,
+            FavoriteProvider>(
           create: (_) => favoriteProvider ?? FavoriteProvider(),
-          update: (_, auth, favorites) {
+          update: (_, auth, coffee, favorites) {
             final target = favorites ?? FavoriteProvider();
             target.syncUser(auth.currentUser?.uid);
+            target.updateCatalog(coffee.beverages);
             return target;
           },
         ),

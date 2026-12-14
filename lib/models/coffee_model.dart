@@ -89,6 +89,37 @@ class CoffeeModel {
     return '${prefix}_$id';
   }
 
+  /// Membuat objek [CoffeeModel] minimal dari [uniqueId] ketika data API belum
+  /// tersedia (misalnya saat migrasi ID favorit lama dari SharedPreferences).
+  factory CoffeeModel.fallbackFromUniqueId(String uniqueId) {
+    final normalizedId = uniqueId.trim();
+    final sourceCategory = normalizedId.startsWith('iced_')
+        ? SourceCategory.icedEndpoint
+        : SourceCategory.hotEndpoint;
+    final parts = normalizedId.split('_');
+    final parsedId =
+        parts.length >= 2 ? (int.tryParse(parts.last) ?? 0) : 0;
+    final classification = CoffeeMetadata.classify(
+      uniqueId: normalizedId,
+      title: '',
+      description: '',
+      ingredients: const [],
+      sourceCategory: sourceCategory,
+    );
+
+    return CoffeeModel(
+      id: parsedId,
+      uniqueId: normalizedId,
+      title: normalizedId,
+      description: '',
+      ingredients: const [],
+      image: '',
+      sourceCategory: sourceCategory,
+      beverageType: classification.beverageType,
+      temperature: classification.temperature,
+    );
+  }
+
   static int _parseId(dynamic rawId) {
     if (rawId is int) {
       return rawId;

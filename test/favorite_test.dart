@@ -1,19 +1,25 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:buna_3004/main.dart';
 import 'package:buna_3004/models/coffee_model.dart';
 import 'package:buna_3004/providers/auth_provider.dart';
 import 'package:buna_3004/providers/coffee_provider.dart';
 import 'package:buna_3004/providers/favorite_provider.dart';
+import 'package:buna_3004/screens/favorite/favorite_screen.dart';
 import 'package:buna_3004/screens/menu/beverage_detail_screen.dart';
 import 'package:buna_3004/services/coffee_api_service.dart';
 import 'package:buna_3004/services/firebase_auth_service.dart';
+import 'package:buna_3004/services/local_database_service.dart';
 import 'package:buna_3004/widgets/beverage_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'helpers/fake_auth_gateway.dart';
 
@@ -132,6 +138,256 @@ void main() {
       final filtered = provider.filterFavorites(items);
       expect(filtered.length, 1);
       expect(filtered.first.uniqueId, 'iced_1');
+
+      await db.close();
+    });
+
+    test('LocalDatabaseService CRUD, skema lengkap, parameter query, dan unique constraint', () async {
+      final db = createInMemoryDatabaseHelper();
+      const espresso = CoffeeModel(
+        id: 5,
+        uniqueId: 'hot_5',
+        title: "Espresso'; DROP TABLE favorites; --",
+        description: 'Rich espresso shot',
+        ingredients: ['Espresso'],
+        image: 'https://example.com/espresso.jpg',
+        sourceCategory: SourceCategory.hotEndpoint,
+        beverageType: BeverageType.coffee,
+        temperature: BeverageTemperature.hot,
+      );
+
+      await db.insertFavorite(userUid: 'uid_alpha', beverage: espresso);
+      // Insert duplikat dengan UID dan beverage_unique_id sama tidak menggandakan baris.
+      await db.insertFavorite(userUid: 'uid_alpha', beverage: espresso);
+
+      final rowsAlpha = await db.getFavorites('uid_alpha');
+      expect(rowsAlpha.length, 1);
+      expect(rowsAlpha.first.uniqueId, 'hot_5');
+      expect(rowsAlpha.first.title, espresso.title);
+      expect(rowsAlpha.first.description, 'Rich espresso shot');
+      expect(rowsAlpha.first.ingredients, ['Espresso']);
+      expect(rowsAlpha.first.image, 'https://example.com/espresso.jpg');
+      expect(rowsAlpha.first.beverageType, BeverageType.coffee);
+      expect(rowsAlpha.first.temperature, BeverageTemperature.hot);
+      expect(rowsAlpha.first.sourceCategory, SourceCategory.hotEndpoint);
+
+      // Verifikasi kolom skema tabel favorites
+      final sqliteDb = await db.database;
+      final columnsInfo = await sqliteDb.rawQuery('PRAGMA table_info(favorites)');
+      final colNames = columnsInfo.map((c) => c['name'].toString()).toSet();
+      expect(
+        colNames,
+        containsAll([
+          'id',
+          'user_uid',
+          'beverage_unique_id',
+          'title',
+          'description',
+          'image_url',
+          'ingredients_json',
+          'beverage_type',
+          'temperature',
+          'source_category',
+          'created_at',
+        ]),
+      );
+
+      await db.deleteFavorite(userUid: 'uid_alpha', beverageUniqueId: 'hot_5');
+      expect(await db.getFavorites('uid_alpha'), isEmpty);
+
+      await db.close();
+    });
+
+    test('onUpgrade memigrasikan tabel favorites versi 1 ke versi 2 tanpa kehilangan data', () async {
+      sqfliteFfiInit();
+      final tempDir = await Directory.systemTemp.createTemp('buna_upgrade_test_');
+      final dbPath = p.join(tempDir.path, 'upgrade_test.db');
+
+      try {
+        final v1Db = await databaseFactoryFfiNoIsolate.openDatabase(
+          dbPath,
+          options: OpenDatabaseOptions(
+            version: 1,
+            singleInstance: false,
+            onCreate: (db, version) async {
+              await db.execute('''
+                CREATE TABLE favorites (
+                  user_uid TEXT NOT NULL,
+                  beverage_unique_id TEXT NOT NULL,
+                  created_at INTEGER NOT NULL,
+                  PRIMARY KEY (user_uid, beverage_unique_id)
+                )
+              ''');
+              await db.insert('favorites', {
+                'user_uid': 'uid_legacy',
+                'beverage_unique_id': 'iced_2',
+                'created_at': 1700000000000,
+              });
+            },
+          ),
+        );
+        await v1Db.close();
+
+        final upgradedService = LocalDatabaseService(
+          databaseFactoryOverride: databaseFactoryFfiNoIsolate,
+          databasePathOverride: dbPath,
+          databaseVersion: 2,
+        );
+        final favorites = await upgradedService.getFavorites('uid_legacy');
+        expect(favorites.length, 1);
+        expect(favorites.first.uniqueId, 'iced_2');
+        expect(favorites.first.sourceCategory, SourceCategory.icedEndpoint);
+
+        await upgradedService.close();
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('Favorite tetap tersedia setelah aplikasi ditutup dan dibuka kembali (file SQLite)', () async {
+      sqfliteFfiInit();
+      final tempDir = await Directory.systemTemp.createTemp('buna_persist_test_');
+      final dbPath = p.join(tempDir.path, LocalDatabaseService.dbName);
+
+      try {
+        final firstSessionDb = LocalDatabaseService(
+          databaseFactoryOverride: databaseFactoryFfiNoIsolate,
+          databasePathOverride: dbPath,
+        );
+        final firstProvider = FavoriteProvider(databaseService: firstSessionDb);
+        await firstProvider.syncUser('uid_persist');
+        await firstProvider.toggleFavorite(
+          'hot_1',
+          beverage: const CoffeeModel(
+            id: 1,
+            uniqueId: 'hot_1',
+            title: 'Black Coffee',
+            description: 'Classic black coffee',
+            ingredients: ['Coffee'],
+            image: '',
+            sourceCategory: SourceCategory.hotEndpoint,
+            beverageType: BeverageType.coffee,
+            temperature: BeverageTemperature.hot,
+          ),
+        );
+        await firstSessionDb.close();
+
+        // Buka ulang service & provider seolah aplikasi dibuka kembali.
+        final reopenedDb = LocalDatabaseService(
+          databaseFactoryOverride: databaseFactoryFfiNoIsolate,
+          databasePathOverride: dbPath,
+        );
+        final reopenedProvider = FavoriteProvider(databaseService: reopenedDb);
+        await reopenedProvider.syncUser('uid_persist');
+
+        expect(reopenedProvider.favorites.length, 1);
+        expect(reopenedProvider.favorites.first.title, 'Black Coffee');
+        expect(reopenedProvider.favorites.first.description, 'Classic black coffee');
+
+        await reopenedDb.close();
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('migrasi satu kali dari SharedPreferences mempertahankan data saat API belum tersedia lalu melengkapinya saat API hadir', () async {
+      SharedPreferences.setMockInitialValues({
+        'favorite_ids': ['hot_1', 'iced_1'],
+      });
+
+      final db = createInMemoryDatabaseHelper();
+      final provider = FavoriteProvider(databaseService: db);
+
+      // 1. Login saat API belum tersedia -> data placeholder masuk SQLite,
+      //    SharedPreferences lama TIDAK dihapus dan migrationNotice dijelaskan.
+      await provider.syncUser('uid_migrasi');
+      expect(provider.favoriteIds, ['hot_1', 'iced_1']);
+      expect(provider.hasPendingLegacyMigration, isTrue);
+      expect(provider.migrationNotice, isNotNull);
+
+      final prefsWhileOffline = await SharedPreferences.getInstance();
+      expect(prefsWhileOffline.getStringList('favorite_ids'), ['hot_1', 'iced_1']);
+
+      // 2. Data API tersedia -> informasi dilengkapi, terverifikasi di SQLite,
+      //    dan data SharedPreferences lama dihapus.
+      await provider.updateCatalog(const [
+        CoffeeModel(
+          id: 1,
+          uniqueId: 'hot_1',
+          title: 'Black Coffee',
+          description: 'Rich hot black coffee',
+          ingredients: ['Coffee'],
+          image: 'https://example.com/hot1.png',
+          sourceCategory: SourceCategory.hotEndpoint,
+          beverageType: BeverageType.coffee,
+          temperature: BeverageTemperature.hot,
+        ),
+        CoffeeModel(
+          id: 1,
+          uniqueId: 'iced_1',
+          title: 'Iced Coffee',
+          description: 'Chilled coffee over ice',
+          ingredients: ['Coffee', 'Ice'],
+          image: 'https://example.com/iced1.png',
+          sourceCategory: SourceCategory.icedEndpoint,
+          beverageType: BeverageType.coffee,
+          temperature: BeverageTemperature.cold,
+        ),
+      ]);
+
+      expect(provider.hasPendingLegacyMigration, isFalse);
+      expect(provider.migrationNotice, isNull);
+      expect(provider.favorites.map((e) => e.title).toList(), [
+        'Black Coffee',
+        'Iced Coffee',
+      ]);
+
+      final prefsAfterComplete = await SharedPreferences.getInstance();
+      expect(prefsAfterComplete.getStringList('favorite_ids'), isNull);
+      expect(
+        prefsAfterComplete.getBool(FavoriteProvider.legacyMigrationDoneKey),
+        isTrue,
+      );
+
+      await db.close();
+    });
+  });
+
+  group('FavoriteScreen membaca SQLite langsung tanpa API', () {
+    testWidgets('menampilkan data lengkap dari SQLite meski daftar API kosong', (
+      WidgetTester tester,
+    ) async {
+      final db = createInMemoryDatabaseHelper();
+      await db.insertFavorite(
+        userUid: 'uid_offline',
+        beverage: const CoffeeModel(
+          id: 4,
+          uniqueId: 'hot_4',
+          title: 'Cappuccino',
+          description: 'Espresso with steamed milk foam',
+          ingredients: ['Espresso', 'Milk'],
+          image: '',
+          sourceCategory: SourceCategory.hotEndpoint,
+          beverageType: BeverageType.coffee,
+          temperature: BeverageTemperature.hot,
+        ),
+      );
+
+      final favoriteProvider = FavoriteProvider(databaseService: db);
+      await favoriteProvider.syncUser('uid_offline');
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<FavoriteProvider>.value(
+          value: favoriteProvider,
+          child: const MaterialApp(
+            home: FavoriteScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cappuccino'), findsOneWidget);
+      expect(find.byType(BeverageCard), findsOneWidget);
 
       await db.close();
     });

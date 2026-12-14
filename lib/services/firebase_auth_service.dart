@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/user_model.dart';
-import 'database_helper.dart';
+import 'local_database_service.dart';
 
 /// Exception untuk kesalahan proses autentikasi Firebase.
 class AuthException implements Exception {
@@ -154,11 +154,11 @@ class FirebaseAuthGateway implements AuthGateway {
 class FirebaseAuthService {
   FirebaseAuthService({
     this.gateway,
-    DatabaseHelper? databaseHelper,
-  }) : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
+    LocalDatabaseService? databaseHelper,
+  }) : _databaseHelper = databaseHelper ?? LocalDatabaseService.instance;
 
   final AuthGateway? gateway;
-  final DatabaseHelper _databaseHelper;
+  final LocalDatabaseService _databaseHelper;
 
   AuthGateway get _resolvedGateway => gateway ?? FirebaseAuthGateway();
 
