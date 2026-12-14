@@ -6,7 +6,9 @@ import '../menu/menu_screen.dart';
 
 /// Tampilan awal sederhana aplikasi Buna.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onExploreMenu});
+
+  final VoidCallback? onExploreMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -94,13 +96,14 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const MenuScreen(),
-                        ),
-                      );
-                    },
+                    onPressed: onExploreMenu ??
+                        () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const MenuScreen(),
+                            ),
+                          );
+                        },
                     child: const Text('Jelajahi Menu'),
                   ),
                 ],
