@@ -1,0 +1,6 @@
+# Salin file ini menjadi `android/key.properties` secara lokal.
+# JANGAN memasukkan file `key.properties` asli atau file `.jks` ke Git / Source ZIP.
+storePassword=ISI_PASSWORD_KEYSTORE_ANDA
+keyPassword=ISI_PASSWORD_KEY_ANDA
+keyAlias=buna_personal
+storeFile=buna-personal-key.jks
