@@ -124,16 +124,40 @@ class FavoriteScreen extends StatelessWidget {
                         color: colorScheme.error.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Icon(
-                        Icons.delete_outline_rounded,
-                        color: colorScheme.error,
-                        size: 28,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.delete_outline_rounded,
+                            color: colorScheme.error,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Hapus',
+                            style: TextStyle(
+                              color: colorScheme.error,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     onDismissed: (_) {
                       context
                           .read<FavoriteProvider>()
                           .removeFavorite(beverage.uniqueId);
+                      final messenger = ScaffoldMessenger.of(context);
+                      messenger.hideCurrentSnackBar();
+                      messenger.showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 2),
+                          content: Text(
+                            '${beverage.title} dihapus dari Favorite',
+                          ),
+                        ),
+                      );
                     },
                     child: BeverageCard(
                       beverage: beverage,

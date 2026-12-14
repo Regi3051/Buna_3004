@@ -170,8 +170,13 @@ void main() {
       final favoriteProvider = FavoriteProvider(databaseService: db);
       await favoriteProvider.syncUser('uid_w4');
 
-      var phase = 'offline';
+      var phase = 'loading';
+      final loadingGate = Completer<void>();
       final mockClient = MockClient((request) async {
+        if (phase == 'loading') {
+          await loadingGate.future;
+          throw http.ClientException('Connection refused');
+        }
         if (phase == 'offline') {
           throw http.ClientException('Connection refused');
         }
@@ -213,6 +218,15 @@ void main() {
           child: const MaterialApp(home: MenuScreen()),
         ),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // 0. Loading State tampil saat API sedang dimuat
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Memuat katalog minuman...'), findsOneWidget);
+
+      phase = 'offline';
+      loadingGate.complete();
       await tester.pumpAndSettle();
 
       // 1. Error State -> Coba Lagi

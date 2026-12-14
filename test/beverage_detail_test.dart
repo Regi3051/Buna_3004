@@ -1,8 +1,17 @@
+import 'dart:convert';
+
 import 'package:buna_3004/models/coffee_model.dart';
+import 'package:buna_3004/providers/coffee_provider.dart';
 import 'package:buna_3004/providers/favorite_provider.dart';
+import 'package:buna_3004/providers/filter_provider.dart';
 import 'package:buna_3004/screens/menu/beverage_detail_screen.dart';
+import 'package:buna_3004/screens/menu/menu_screen.dart';
+import 'package:buna_3004/services/coffee_api_service.dart';
+import 'package:buna_3004/widgets/beverage_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -180,5 +189,108 @@ void main() {
 
       await db.close();
     });
+
+    testWidgets(
+      'W6: Hero Card->Detail & reverse via Back Android, AnimatedSwitcher Filter, serta Pull-to-Refresh tanpa hapus Favorite',
+      (WidgetTester tester) async {
+        final db = createInMemoryDatabaseHelper();
+        final favoriteProvider = FavoriteProvider(databaseService: db);
+        await favoriteProvider.syncUser('uid_w6');
+        await favoriteProvider.toggleFavorite('hot_1', beverage: blackCoffee);
+
+        var fetchCount = 0;
+        final mockClient = MockClient((request) async {
+          if (request.url.toString() == CoffeeApiService.hotEndpointUrl) {
+            fetchCount++;
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 1,
+                  'title': fetchCount > 1 ? 'Black Coffee Refreshed' : 'Black Coffee',
+                  'description': 'Steeped in hot water, served warm.',
+                  'ingredients': ['Coffee'],
+                  'image': '',
+                },
+              ]),
+              200,
+            );
+          }
+          return http.Response(jsonEncode([]), 200);
+        });
+
+        final coffeeProvider = CoffeeProvider(
+          apiService: CoffeeApiService(client: mockClient),
+        );
+        final filterProvider = FilterProvider();
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<CoffeeProvider>.value(value: coffeeProvider),
+              ChangeNotifierProvider<FilterProvider>.value(value: filterProvider),
+              ChangeNotifierProvider<FavoriteProvider>.value(
+                value: favoriteProvider,
+              ),
+            ],
+            child: const MaterialApp(home: MenuScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(fetchCount, 1);
+        expect(find.byType(AnimatedSwitcher), findsOneWidget);
+
+        // Pastikan Hero tag pada BeverageCard cocok dengan BeverageDetailScreen
+        final sourceHero = tester.widget<Hero>(find.byType(Hero).first);
+        expect(sourceHero.tag, 'menu_hot_1');
+
+        await tester.tap(find.byType(BeverageCard).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+
+        expect(find.byType(FadeTransition), findsWidgets);
+        expect(find.byType(SlideTransition), findsWidgets);
+        await tester.pumpAndSettle();
+
+        final detailHero = tester.widget<Hero>(find.byType(Hero).first);
+        expect(detailHero.tag, 'menu_hot_1');
+
+        // Kembali memakai Back Android dengan animasi reverse
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BeverageDetailScreen), findsNothing);
+        expect(find.byType(MenuScreen), findsOneWidget);
+
+        // Uji AnimatedSwitcher saat Filter berubah lalu reset
+        filterProvider.applyFilters(
+          typeFilter: BeverageTypeFilter.nonCoffee,
+          temperatureFilter: TemperatureFilter.all,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(AnimatedSwitcher), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('Menu Tidak Ditemukan'), findsOneWidget);
+
+        filterProvider.resetFilters();
+        await tester.pumpAndSettle();
+        expect(find.text('Black Coffee'), findsOneWidget);
+
+        // Uji Pull-to-Refresh (RefreshIndicator) pada GridView Menu
+        await tester.drag(find.byType(GridView), const Offset(0, 320));
+        await tester.pumpAndSettle();
+
+        expect(fetchCount, 2);
+        expect(find.text('Black Coffee Refreshed'), findsOneWidget);
+        // Favorite di SQLite tetap aman saat refresh
+        expect(favoriteProvider.isFavorite('hot_1'), isTrue);
+        expect(await db.getFavoriteIds('uid_w6'), ['hot_1']);
+
+        await db.close();
+      },
+    );
   });
 }

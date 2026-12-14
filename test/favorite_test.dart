@@ -493,9 +493,18 @@ void main() {
         find.byKey(const ValueKey('dismiss_fav_iced_1')),
         const Offset(-400, 0),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
+      expect(find.text('Iced Coffee dihapus dari Favorite'), findsOneWidget);
       expect(find.text('No Favorites Yet'), findsOneWidget);
+      expect(await db.getFavoriteIds('uid_tester'), isEmpty);
+
+      // Pastikan data tidak muncul kembali ketika provider dimuat ulang dari SQLite
+      final reopenedFavoriteProvider = FavoriteProvider(databaseService: db);
+      await reopenedFavoriteProvider.syncUser('uid_tester');
+      expect(reopenedFavoriteProvider.favorites, isEmpty);
 
       await db.close();
       await gateway.dispose();

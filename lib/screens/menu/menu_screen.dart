@@ -111,11 +111,21 @@ class _MenuScreenState extends State<MenuScreen> {
           ),
         ],
       ),
-      body: _buildBody(
-        context,
-        coffeeProvider,
-        filterProvider,
-        favoriteProvider,
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: KeyedSubtree(
+          key: ValueKey(
+            '${coffeeProvider.status}_${filterProvider.typeFilter}_${filterProvider.temperatureFilter}',
+          ),
+          child: _buildBody(
+            context,
+            coffeeProvider,
+            filterProvider,
+            favoriteProvider,
+          ),
+        ),
       ),
     );
   }
@@ -187,6 +197,7 @@ class _MenuScreenState extends State<MenuScreen> {
               );
 
               return GridView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(horizontalPadding),
                 itemCount: visibleBeverages.length,
                 gridDelegate: BeverageCard.gridDelegateFor(
