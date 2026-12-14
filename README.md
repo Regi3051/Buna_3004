@@ -228,13 +228,13 @@ Saat mengemas arsip **`AppMob-UAS-[NIM]-[NamaLengkap]-source.zip`** (contoh untu
 - `android/app/google-services.json` dan `lib/firebase_options.dart`
 - `android/local.properties`
 
-**Contoh perintah PowerShell dari folder induk `buna_3004`** (menyalin source bersih ke folder sementara lalu mengompresinya tanpa file rahasia/build):
+**Contoh perintah PowerShell dari dalam folder proyek `buna_3004`** (menyalin source bersih ke folder sementara lalu menyimpannya sebagai ZIP di folder induk `Buna_3004\` tanpa file rahasia/build):
 ```powershell
 $zipName = "AppMob-UAS-2411533004-RegiHeksaAnanda-source.zip"
 $staging = Join-Path $env:TEMP "buna_source_staging"
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
-robocopy ".\buna_3004" "$staging\buna_3004" /E /XD build .dart_tool .gradle .git .idea /XF *.jks *.keystore key.properties google-services.json firebase_options.dart local.properties *.apk
-Compress-Archive -Path "$staging\buna_3004" -DestinationPath ".\$zipName" -Force
+robocopy "." "$staging\buna_3004" /E /XD build .dart_tool .gradle .git .idea /XF *.jks *.keystore key.properties google-services.json firebase_options.dart local.properties *.apk *.zip
+Compress-Archive -Path "$staging\buna_3004" -DestinationPath "..\$zipName" -Force
 Remove-Item $staging -Recurse -Force
 ```
 
