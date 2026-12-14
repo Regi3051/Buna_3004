@@ -93,6 +93,15 @@ void main() {
 
       await service.logout();
       expect(await service.getCurrentUser(), isNull);
+
+      // Pastikan akun tetap tersimpan di penyimpanan lokal saat membuat instance baru
+      final newServiceInstance = AuthService();
+      final reloginUser = await newServiceInstance.login(
+        email: 'andi@buna.app',
+        password: 'password123',
+      );
+      expect(reloginUser.email, 'andi@buna.app');
+      expect(reloginUser.fullName, 'Andi Wijaya');
     });
 
     test('login akun salah melempar AuthException', () async {
