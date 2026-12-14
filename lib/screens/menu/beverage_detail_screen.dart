@@ -75,9 +75,8 @@ class BeverageDetailScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    final isFavorite = context.select<FavoriteProvider, bool>(
-      (provider) => provider.isFavorite(beverage.uniqueId),
-    );
+    final isFavorite =
+        context.watch<FavoriteProvider>().isFavorite(beverage.uniqueId);
 
     final typeLabel = beverage.beverageType == BeverageType.coffee
         ? 'Coffee'

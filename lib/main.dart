@@ -8,6 +8,7 @@ import 'models/user_model.dart';
 import 'providers/auth_provider.dart';
 import 'providers/coffee_provider.dart';
 import 'providers/favorite_provider.dart';
+import 'providers/filter_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/main_navigation_screen.dart';
@@ -36,6 +37,7 @@ class BunaApp extends StatelessWidget {
     this.firebaseReady = true,
     this.authProvider,
     this.coffeeProvider,
+    this.filterProvider,
     this.favoriteProvider,
     this.themeProvider,
   });
@@ -43,6 +45,7 @@ class BunaApp extends StatelessWidget {
   final bool firebaseReady;
   final AuthProvider? authProvider;
   final CoffeeProvider? coffeeProvider;
+  final FilterProvider? filterProvider;
   final FavoriteProvider? favoriteProvider;
   final ThemeProvider? themeProvider;
 
@@ -58,6 +61,9 @@ class BunaApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<CoffeeProvider>(
           create: (_) => coffeeProvider ?? CoffeeProvider(),
+        ),
+        ChangeNotifierProvider<FilterProvider>(
+          create: (_) => filterProvider ?? FilterProvider(),
         ),
         ChangeNotifierProxyProvider2<AuthProvider, CoffeeProvider,
             FavoriteProvider>(

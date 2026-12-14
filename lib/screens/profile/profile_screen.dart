@@ -139,7 +139,8 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       value: themeProvider.isDarkMode,
-                      onChanged: themeProvider.toggleDarkMode,
+                      onChanged: (enabled) =>
+                          context.read<ThemeProvider>().toggleDarkMode(enabled),
                     ),
                   ),
                   const SizedBox(height: 12),

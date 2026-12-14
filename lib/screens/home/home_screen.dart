@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           color: colorScheme.primary,
-          onRefresh: coffeeProvider.fetchAllBeverages,
+          onRefresh: () => context.read<CoffeeProvider>().fetchAllBeverages(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
           title: 'Gagal Memuat Minuman',
           message: provider.errorMessage ?? 'Terjadi kesalahan saat memuat data.',
           buttonLabel: 'Coba Lagi',
-          onPressed: provider.retry,
+          onPressed: () => context.read<CoffeeProvider>().retry(),
         );
 
       case CoffeeLoadStatus.empty:
@@ -126,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
           title: 'Belum Ada Minuman',
           message: 'Katalog minuman dari server masih kosong.',
           buttonLabel: 'Muat Ulang',
-          onPressed: provider.retry,
+          onPressed: () => context.read<CoffeeProvider>().retry(),
         );
 
       case CoffeeLoadStatus.loaded:
@@ -160,10 +160,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       heroTag: heroTag,
                       isFavorite:
                           favoriteProvider.isFavorite(beverage.uniqueId),
-                      onFavoriteTap: () => favoriteProvider.toggleFavorite(
-                        beverage.uniqueId,
-                        beverage: beverage,
-                      ),
+                      onFavoriteTap: () => context
+                          .read<FavoriteProvider>()
+                          .toggleFavorite(
+                            beverage.uniqueId,
+                            beverage: beverage,
+                          ),
                       onTap: () => _openDetail(beverage, heroTag: heroTag),
                     ),
                   );
@@ -193,10 +195,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   beverage: beverage,
                   heroTag: heroTag,
                   isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                  onFavoriteTap: () => favoriteProvider.toggleFavorite(
-                    beverage.uniqueId,
-                    beverage: beverage,
-                  ),
+                  onFavoriteTap: () => context
+                      .read<FavoriteProvider>()
+                      .toggleFavorite(
+                        beverage.uniqueId,
+                        beverage: beverage,
+                      ),
                   onTap: () => _openDetail(beverage, heroTag: heroTag),
                 );
               },

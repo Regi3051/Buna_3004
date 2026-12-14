@@ -124,16 +124,20 @@ class FavoriteScreen extends StatelessWidget {
                   ),
                 ),
                 onDismissed: (_) {
-                  favoriteProvider.removeFavorite(beverage.uniqueId);
+                  context
+                      .read<FavoriteProvider>()
+                      .removeFavorite(beverage.uniqueId);
                 },
                 child: BeverageCard(
                   beverage: beverage,
                   heroTag: heroTag,
                   isFavorite: true,
-                  onFavoriteTap: () =>
-                      favoriteProvider.removeFavorite(beverage.uniqueId),
-                  onRemoveTap: () =>
-                      favoriteProvider.removeFavorite(beverage.uniqueId),
+                  onFavoriteTap: () => context
+                      .read<FavoriteProvider>()
+                      .removeFavorite(beverage.uniqueId),
+                  onRemoveTap: () => context
+                      .read<FavoriteProvider>()
+                      .removeFavorite(beverage.uniqueId),
                   onTap: () => _openDetail(context, beverage, heroTag: heroTag),
                 ),
               );

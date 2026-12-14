@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/coffee_provider.dart';
 import '../../providers/favorite_provider.dart';
+import '../../providers/filter_provider.dart';
 import '../../widgets/beverage_card.dart';
 import '../../widgets/filter_menu_bottom_sheet.dart';
 import 'beverage_detail_screen.dart';
@@ -35,8 +36,9 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  void _openFilterSheet(CoffeeProvider provider) {
+  void _openFilterSheet() {
     final colorScheme = Theme.of(context).colorScheme;
+    final filterProvider = context.read<FilterProvider>();
 
     showModalBottomSheet<void>(
       context: context,
@@ -46,13 +48,13 @@ class _MenuScreenState extends State<MenuScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => FilterMenuBottomSheet(
-        initialTypeFilter: provider.typeFilter,
-        initialTemperatureFilter: provider.temperatureFilter,
+        initialTypeFilter: filterProvider.typeFilter,
+        initialTemperatureFilter: filterProvider.temperatureFilter,
         onApply: (typeFilter, temperatureFilter) {
-          provider.applyFilters(
-            typeFilter: typeFilter,
-            temperatureFilter: temperatureFilter,
-          );
+          context.read<FilterProvider>().applyFilters(
+                typeFilter: typeFilter,
+                temperatureFilter: temperatureFilter,
+              );
         },
       ),
     );
@@ -61,60 +63,64 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final coffeeProvider = context.watch<CoffeeProvider>();
+    final filterProvider = context.watch<FilterProvider>();
+    final favoriteProvider = context.watch<FavoriteProvider>();
+    final hasActiveFilter = filterProvider.hasActiveFilter;
+    final activeFilterCount = filterProvider.activeFilterCount;
 
-    return Consumer2<CoffeeProvider, FavoriteProvider>(
-      builder: (context, provider, favoriteProvider, _) {
-        final hasActiveFilter = provider.hasActiveFilter;
-        final activeFilterCount = provider.activeFilterCount;
-
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Menu Minuman'),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: IconButton(
-                  key: const Key('menu_filter_button'),
-                  tooltip: 'Filter Menu',
-                  style: hasActiveFilter
-                      ? IconButton.styleFrom(
-                          backgroundColor:
-                              colorScheme.primary.withValues(alpha: 0.12),
-                          foregroundColor: colorScheme.primary,
-                        )
-                      : null,
-                  onPressed: () => _openFilterSheet(provider),
-                  icon: Badge(
-                    key: const Key('menu_filter_badge'),
-                    isLabelVisible: hasActiveFilter,
-                    backgroundColor: colorScheme.primary,
-                    textColor: colorScheme.onPrimary,
-                    label: Text('$activeFilterCount'),
-                    child: Icon(
-                      Icons.tune_rounded,
-                      color: hasActiveFilter
-                          ? colorScheme.primary
-                          : colorScheme.onSurface,
-                    ),
-                  ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Menu Minuman'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              key: const Key('menu_filter_button'),
+              tooltip: 'Filter Menu',
+              style: hasActiveFilter
+                  ? IconButton.styleFrom(
+                      backgroundColor:
+                          colorScheme.primary.withValues(alpha: 0.12),
+                      foregroundColor: colorScheme.primary,
+                    )
+                  : null,
+              onPressed: _openFilterSheet,
+              icon: Badge(
+                key: const Key('menu_filter_badge'),
+                isLabelVisible: hasActiveFilter,
+                backgroundColor: colorScheme.primary,
+                textColor: colorScheme.onPrimary,
+                label: Text('$activeFilterCount'),
+                child: Icon(
+                  Icons.tune_rounded,
+                  color: hasActiveFilter
+                      ? colorScheme.primary
+                      : colorScheme.onSurface,
                 ),
               ),
-            ],
+            ),
           ),
-          body: _buildBody(context, provider, favoriteProvider),
-        );
-      },
+        ],
+      ),
+      body: _buildBody(
+        context,
+        coffeeProvider,
+        filterProvider,
+        favoriteProvider,
+      ),
     );
   }
 
   Widget _buildBody(
     BuildContext context,
-    CoffeeProvider provider,
+    CoffeeProvider coffeeProvider,
+    FilterProvider filterProvider,
     FavoriteProvider favoriteProvider,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    switch (provider.status) {
+    switch (coffeeProvider.status) {
       case CoffeeLoadStatus.initial:
       case CoffeeLoadStatus.loading:
         return Center(
@@ -132,10 +138,10 @@ class _MenuScreenState extends State<MenuScreen> {
         return _StateMessage(
           icon: Icons.wifi_off_rounded,
           title: 'Gagal Memuat Data',
-          message: provider.errorMessage ??
+          message: coffeeProvider.errorMessage ??
               'Terjadi kesalahan saat menghubungi server.',
           buttonLabel: 'Coba Lagi',
-          onPressed: provider.retry,
+          onPressed: () => context.read<CoffeeProvider>().retry(),
         );
 
       case CoffeeLoadStatus.empty:
@@ -144,24 +150,25 @@ class _MenuScreenState extends State<MenuScreen> {
           title: 'Menu Masih Kosong',
           message: 'Belum ada data minuman yang tersedia saat ini.',
           buttonLabel: 'Muat Ulang',
-          onPressed: provider.retry,
+          onPressed: () => context.read<CoffeeProvider>().retry(),
         );
 
       case CoffeeLoadStatus.loaded:
-        final visibleBeverages = provider.filteredBeverages;
+        final visibleBeverages =
+            filterProvider.filterBeverages(coffeeProvider.beverages);
         if (visibleBeverages.isEmpty) {
           return _StateMessage(
             icon: Icons.filter_alt_off_outlined,
             title: 'Menu Tidak Ditemukan',
             message: 'Tidak ada minuman yang cocok dengan filter yang dipilih.',
             buttonLabel: 'Reset Filter',
-            onPressed: provider.resetFilters,
+            onPressed: () => context.read<FilterProvider>().resetFilters(),
           );
         }
 
         return RefreshIndicator(
           color: colorScheme.primary,
-          onRefresh: provider.fetchAllBeverages,
+          onRefresh: () => context.read<CoffeeProvider>().fetchAllBeverages(),
           child: GridView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: visibleBeverages.length,
@@ -178,10 +185,9 @@ class _MenuScreenState extends State<MenuScreen> {
                 beverage: beverage,
                 heroTag: heroTag,
                 isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                onFavoriteTap: () => favoriteProvider.toggleFavorite(
-                  beverage.uniqueId,
-                  beverage: beverage,
-                ),
+                onFavoriteTap: () => context
+                    .read<FavoriteProvider>()
+                    .toggleFavorite(beverage.uniqueId, beverage: beverage),
                 onTap: () => _openDetail(beverage, heroTag: heroTag),
               );
             },

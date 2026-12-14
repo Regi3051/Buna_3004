@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../providers/coffee_provider.dart';
+import '../providers/filter_provider.dart';
 
 /// Modal Bottom Sheet untuk mengatur dua kelompok filter menu secara bersamaan.
 class FilterMenuBottomSheet extends StatefulWidget {

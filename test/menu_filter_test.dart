@@ -1,9 +1,14 @@
 import 'dart:convert';
 
+import 'package:buna_3004/main.dart';
+import 'package:buna_3004/providers/auth_provider.dart';
 import 'package:buna_3004/providers/coffee_provider.dart';
 import 'package:buna_3004/providers/favorite_provider.dart';
+import 'package:buna_3004/providers/filter_provider.dart';
 import 'package:buna_3004/screens/menu/menu_screen.dart';
 import 'package:buna_3004/services/coffee_api_service.dart';
+import 'package:buna_3004/services/firebase_auth_service.dart';
+import 'package:buna_3004/widgets/beverage_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -75,16 +80,17 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('CoffeeProvider 9 kombinasi filter', () {
+  group('FilterProvider 9 kombinasi filter', () {
     test('menguji seluruh 9 kombinasi filter tanpa mengubah data asli API', () async {
-      final provider = CoffeeProvider(
+      final coffeeProvider = CoffeeProvider(
         apiService: CoffeeApiService(client: _createFilterTestMockClient()),
       );
-      await provider.fetchAllBeverages();
+      await coffeeProvider.fetchAllBeverages();
+      final filterProvider = FilterProvider();
 
-      expect(provider.beverages.length, 5);
-      expect(provider.hasActiveFilter, isFalse);
-      expect(provider.activeFilterCount, 0);
+      expect(coffeeProvider.beverages.length, 5);
+      expect(filterProvider.hasActiveFilter, isFalse);
+      expect(filterProvider.activeFilterCount, 0);
 
       final expectedTitles =
           <(BeverageTypeFilter, TemperatureFilter), List<String>>{
@@ -130,35 +136,43 @@ void main() {
 
       for (final entry in expectedTitles.entries) {
         final (typeFilter, tempFilter) = entry.key;
-        provider.applyFilters(
+        filterProvider.applyFilters(
           typeFilter: typeFilter,
           temperatureFilter: tempFilter,
         );
 
         expect(
-          provider.filteredBeverages.map((b) => b.title).toList(),
+          filterProvider
+              .filterBeverages(coffeeProvider.beverages)
+              .map((b) => b.title)
+              .toList(),
           entry.value,
           reason: 'Kombinasi $typeFilter + $tempFilter',
         );
         // Data asli API tidak berubah
-        expect(provider.beverages.length, 5);
+        expect(coffeeProvider.beverages.length, 5);
       }
 
-      provider.resetFilters();
-      expect(provider.hasActiveFilter, isFalse);
-      expect(provider.activeFilterCount, 0);
-      expect(provider.filteredBeverages.length, 5);
+      filterProvider.resetFilters();
+      expect(filterProvider.hasActiveFilter, isFalse);
+      expect(filterProvider.activeFilterCount, 0);
+      expect(
+        filterProvider.filterBeverages(coffeeProvider.beverages).length,
+        5,
+      );
     });
   });
 
   group('MenuScreen Bottom Sheet Filter UI', () {
     Widget buildMenuTestApp(
       CoffeeProvider coffeeProvider,
+      FilterProvider filterProvider,
       FavoriteProvider favoriteProvider,
     ) {
       return MultiProvider(
         providers: [
           ChangeNotifierProvider<CoffeeProvider>.value(value: coffeeProvider),
+          ChangeNotifierProvider<FilterProvider>.value(value: filterProvider),
           ChangeNotifierProvider<FavoriteProvider>.value(
             value: favoriteProvider,
           ),
@@ -181,12 +195,13 @@ void main() {
         final coffeeProvider = CoffeeProvider(
           apiService: CoffeeApiService(client: _createFilterTestMockClient()),
         );
+        final filterProvider = FilterProvider();
         final favoriteProvider = FavoriteProvider(databaseHelper: db);
         await favoriteProvider.syncUser('uid_filter');
         await favoriteProvider.toggleFavorite('hot_18'); // Orange Juice favorit
 
         await tester.pumpWidget(
-          buildMenuTestApp(coffeeProvider, favoriteProvider),
+          buildMenuTestApp(coffeeProvider, filterProvider, favoriteProvider),
         );
         await tester.pumpAndSettle();
 
@@ -409,6 +424,93 @@ void main() {
         expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
 
         await db.close();
+      },
+    );
+
+    testWidgets(
+      'pergantian akun Firebase langsung memuat Favorite sesuai UID di UI lintas halaman',
+      (WidgetTester tester) async {
+        final db = createInMemoryDatabaseHelper();
+        final gateway = FakeAuthGateway()
+          ..seedAccount(
+            uid: 'uid_satu',
+            fullName: 'Akun Satu',
+            email: 'satu@buna.app',
+            password: 'password123',
+            signedIn: true,
+          )
+          ..seedAccount(
+            uid: 'uid_dua',
+            fullName: 'Akun Dua',
+            email: 'dua@buna.app',
+            password: 'password123',
+          );
+
+        final authProvider = AuthProvider(
+          authService: FirebaseAuthService(gateway: gateway, databaseHelper: db),
+        );
+        final coffeeProvider = CoffeeProvider(
+          apiService: CoffeeApiService(client: _createFilterTestMockClient()),
+        );
+        final filterProvider = FilterProvider();
+        final favoriteProvider = FavoriteProvider(databaseService: db);
+
+        await tester.pumpWidget(
+          BunaApp(
+            authProvider: authProvider,
+            coffeeProvider: coffeeProvider,
+            filterProvider: filterProvider,
+            favoriteProvider: favoriteProvider,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Akun Satu menandai Black Coffee sebagai Favorite di MenuScreen
+        await tester.tap(find.text('Menu'));
+        await tester.pumpAndSettle();
+        final blackCoffeeMenuCard = find.ancestor(
+          of: find.text('Black Coffee').last,
+          matching: find.byType(BeverageCard),
+        );
+        await tester.tap(
+          find.descendant(
+            of: blackCoffeeMenuCard,
+            matching: find.byIcon(Icons.favorite_border_rounded),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Favorite'));
+        await tester.pumpAndSettle();
+        expect(find.text('Black Coffee'), findsOneWidget);
+
+        // Logout lalu login dengan Akun Dua -> Favorite Akun Satu tidak tampil
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('logout_button')));
+        await tester.tap(find.byKey(const Key('logout_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('logout_confirm_button')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('login_email_field')),
+          'dua@buna.app',
+        );
+        await tester.enterText(
+          find.byKey(const Key('login_password_field')),
+          'password123',
+        );
+        await tester.tap(find.byKey(const Key('login_submit_button')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Favorite'));
+        await tester.pumpAndSettle();
+        expect(find.text('No Favorites Yet'), findsOneWidget);
+        expect(find.text('Black Coffee'), findsNothing);
+
+        await db.close();
+        await gateway.dispose();
       },
     );
   });
