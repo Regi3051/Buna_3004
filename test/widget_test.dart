@@ -407,4 +407,170 @@ void main() {
     await db.close();
     await gateway.dispose();
   });
+
+  testWidgets(
+    'W1: Passing CoffeeModel Menu/Favorite ke Detail, stabilitas IndexedStack, dan navigasi setelah ganti akun',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var apiRequestCount = 0;
+      final countingClient = MockClient((request) async {
+        apiRequestCount++;
+        if (request.url.toString() == CoffeeApiService.hotEndpointUrl) {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 1,
+                'title': 'Black Coffee',
+                'description': 'Hot black coffee',
+                'ingredients': ['Coffee'],
+                'image': '',
+              },
+              {
+                'id': 9,
+                'title': 'Hot Chocolate',
+                'description': 'Warm chocolate milk',
+                'ingredients': ['Chocolate', 'Milk'],
+                'image': '',
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 1,
+              'title': 'Iced Coffee',
+              'description': 'Chilled coffee',
+              'ingredients': ['Coffee', 'Ice'],
+              'image': '',
+            },
+          ]),
+          200,
+        );
+      });
+
+      final db = createInMemoryDatabaseHelper();
+      final gateway = FakeAuthGateway()
+        ..seedAccount(
+          uid: 'uid_w1_a',
+          fullName: 'Pengguna Satu',
+          email: 'satu@buna.app',
+          password: 'password123',
+          signedIn: true,
+        )
+        ..seedAccount(
+          uid: 'uid_w1_b',
+          fullName: 'Pengguna Dua',
+          email: 'dua@buna.app',
+          password: 'password123',
+        );
+
+      final authProvider = AuthProvider(
+        authService: FirebaseAuthService(gateway: gateway, databaseHelper: db),
+      );
+      final coffeeProvider = CoffeeProvider(
+        apiService: CoffeeApiService(client: countingClient),
+      );
+      final favoriteProvider = FavoriteProvider(databaseService: db);
+
+      await tester.pumpWidget(
+        BunaApp(
+          authProvider: authProvider,
+          coffeeProvider: coffeeProvider,
+          favoriteProvider: favoriteProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Fetch awal hanya 2 request (hot + iced)
+      expect(apiRequestCount, 2);
+
+      // Home -> Menu melalui tombol Explore Menu
+      await tester.tap(find.byKey(const Key('explore_menu_button')));
+      await tester.pumpAndSettle();
+
+      // Pilih Black Coffee dari Menu -> Detail menampilkan Black Coffee (bukan Hot Chocolate)
+      final blackMenuCard = find.ancestor(
+        of: find.text('Black Coffee').last,
+        matching: find.byType(BeverageCard),
+      );
+      await tester.tap(blackMenuCard);
+      await tester.pumpAndSettle();
+      expect(find.byType(BeverageDetailScreen), findsOneWidget);
+      expect(find.text('Hot black coffee'), findsOneWidget);
+      expect(find.text('Warm chocolate milk'), findsNothing);
+      await tester.tap(find.byKey(const Key('detail_back_button')));
+      await tester.pumpAndSettle();
+
+      // Pilih Hot Chocolate dari Menu -> Detail menampilkan Hot Chocolate dan tandai Favorite
+      final chocoMenuCard = find.ancestor(
+        of: find.text('Hot Chocolate').last,
+        matching: find.byType(BeverageCard),
+      );
+      await tester.tap(chocoMenuCard);
+      await tester.pumpAndSettle();
+      expect(find.text('Warm chocolate milk'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('detail_favorite_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('detail_back_button')));
+      await tester.pumpAndSettle();
+
+      // Favorite -> Detail tetap membuka objek yang benar
+      await tester.tap(find.text('Favorite'));
+      await tester.pumpAndSettle();
+      final favCard = find.ancestor(
+        of: find.text('Hot Chocolate').last,
+        matching: find.byType(BeverageCard),
+      );
+      await tester.tap(favCard);
+      await tester.pumpAndSettle();
+      expect(find.text('Warm chocolate milk'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('detail_back_button')));
+      await tester.pumpAndSettle();
+
+      // Perpindahan antar-tab tidak memanggil ulang API
+      expect(apiRequestCount, 2);
+
+      // Logout dari Profile lalu login sebagai Akun B
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('logout_button')));
+      await tester.tap(find.byKey(const Key('logout_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('logout_confirm_button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('login_email_field')),
+        'dua@buna.app',
+      );
+      await tester.enterText(
+        find.byKey(const Key('login_password_field')),
+        'password123',
+      );
+      await tester.tap(find.byKey(const Key('login_submit_button')));
+      await tester.pumpAndSettle();
+
+      // Akun B langsung mendarat di Home (index 0) dan semua navigasi tetap bekerja
+      expect(find.text('Halo, Pengguna Dua'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('explore_menu_button')));
+      await tester.pumpAndSettle();
+
+      final icedMenuCard = find.ancestor(
+        of: find.text('Iced Coffee').last,
+        matching: find.byType(BeverageCard),
+      );
+      await tester.tap(icedMenuCard);
+      await tester.pumpAndSettle();
+      expect(find.text('Chilled coffee'), findsOneWidget);
+
+      await db.close();
+      await gateway.dispose();
+    },
+  );
 }

@@ -135,8 +135,11 @@ class _AuthGateState extends State<_AuthGate> {
           );
         }
 
-        if (snapshot.data != null) {
-          return const MainNavigationScreen();
+        final activeUser = snapshot.data;
+        if (activeUser != null) {
+          return MainNavigationScreen(
+            key: ValueKey('main_nav_${activeUser.uid}'),
+          );
         }
 
         return const LoginScreen();

@@ -6,6 +6,8 @@ import 'menu/menu_screen.dart';
 import 'profile/profile_screen.dart';
 
 /// Navigasi utama aplikasi Buna setelah pengguna berhasil login.
+/// Menggunakan `IndexedStack` agar perpindahan antar-tab tidak memuat ulang
+/// halaman maupun memicu permintaan API berulang.
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
@@ -15,30 +17,36 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
+  late final List<Widget> _pages;
 
   @override
-  Widget build(BuildContext context) {
-    final pages = [
-      HomeScreen(
-        onExploreMenu: () {
-          setState(() {
-            _selectedIndex = 1;
-          });
-        },
-      ),
+  void initState() {
+    super.initState();
+    _pages = [
+      HomeScreen(onExploreMenu: _openMenuTab),
       const MenuScreen(),
       const FavoriteScreen(),
       const ProfileScreen(),
     ];
+  }
 
+  void _openMenuTab() {
+    setState(() {
+      _selectedIndex = 1;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
-        children: pages,
+        children: _pages,
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
+          if (_selectedIndex == index) return;
           setState(() {
             _selectedIndex = index;
           });
