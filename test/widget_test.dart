@@ -231,7 +231,10 @@ void main() {
     expect(find.text('Siti Aminah'), findsOneWidget);
     expect(find.text('siti@buna.app'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('logout_button')));
     await tester.tap(find.byKey(const Key('logout_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('logout_confirm_button')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('login_submit_button')), findsOneWidget);

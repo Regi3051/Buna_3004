@@ -30,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final authProvider = context.read<AuthProvider>();
     authProvider.clearError();
 
