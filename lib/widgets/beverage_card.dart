@@ -1,9 +1,38 @@
 import 'package:flutter/material.dart';
 
+import '../core/constants/app_strings.dart';
 import '../models/coffee_model.dart';
 
 /// Kartu minuman reusable untuk menampilkan item katalog pada Home, Menu, dan Favorite.
 class BeverageCard extends StatelessWidget {
+  /// Menghitung konfigurasi `GridView.builder` yang responsif terhadap lebar
+  /// layar Android dan skala teks sistem agar kartu dan label tidak terpotong.
+  static SliverGridDelegateWithFixedCrossAxisCount gridDelegateFor(
+    BuildContext context, {
+    required double availableWidth,
+  }) {
+    final crossAxisCount = availableWidth >= 900
+        ? 4
+        : (availableWidth >= 600 ? 3 : 2);
+    const crossAxisSpacing = 12.0;
+    const mainAxisSpacing = 12.0;
+
+    final cardWidth =
+        (availableWidth - crossAxisSpacing * (crossAxisCount - 1)) /
+            crossAxisCount;
+    final imageHeight = (cardWidth * 0.78).clamp(118.0, 180.0);
+    final textScale = MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+    final badgeAllowance = cardWidth < 165 ? 24.0 : 0.0;
+    final contentHeight = (94.0 + badgeAllowance) * textScale.clamp(1.0, 1.8);
+
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: crossAxisCount,
+      crossAxisSpacing: crossAxisSpacing,
+      mainAxisSpacing: mainAxisSpacing,
+      mainAxisExtent: (imageHeight + contentHeight).ceilToDouble(),
+    );
+  }
+
   const BeverageCard({
     super.key,
     required this.beverage,
@@ -255,12 +284,16 @@ class _ThumbnailFallback extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.local_cafe_rounded,
-                size: 36,
-                color: colorScheme.secondary,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  AppStrings.logoAssetPath,
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.cover,
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 'Gambar tidak tersedia',
                 style: TextStyle(

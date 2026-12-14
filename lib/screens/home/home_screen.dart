@@ -135,6 +135,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final popular = beverages.length > 4
             ? beverages.skip(4).take(4).toList()
             : beverages;
+        final textScale =
+            (MediaQuery.textScalerOf(context).scale(14.0) / 14.0)
+                .clamp(1.0, 1.8);
+        final featuredHeight = 148.0 + 96.0 * textScale;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 244,
+              height: featuredHeight,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: featured.length,
@@ -178,30 +182,33 @@ class _HomeScreenState extends State<HomeScreen> {
               onActionTap: _handleExploreMenu,
             ),
             const SizedBox(height: 12),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: popular.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                mainAxisExtent: 252,
-              ),
-              itemBuilder: (context, index) {
-                final beverage = popular[index];
-                final heroTag = 'popular_${beverage.uniqueId}';
-                return BeverageCard(
-                  beverage: beverage,
-                  heroTag: heroTag,
-                  isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                  onFavoriteTap: () => context
-                      .read<FavoriteProvider>()
-                      .toggleFavorite(
-                        beverage.uniqueId,
-                        beverage: beverage,
-                      ),
-                  onTap: () => _openDetail(beverage, heroTag: heroTag),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: popular.length,
+                  gridDelegate: BeverageCard.gridDelegateFor(
+                    context,
+                    availableWidth: constraints.maxWidth,
+                  ),
+                  itemBuilder: (context, index) {
+                    final beverage = popular[index];
+                    final heroTag = 'popular_${beverage.uniqueId}';
+                    return BeverageCard(
+                      beverage: beverage,
+                      heroTag: heroTag,
+                      isFavorite:
+                          favoriteProvider.isFavorite(beverage.uniqueId),
+                      onFavoriteTap: () => context
+                          .read<FavoriteProvider>()
+                          .toggleFavorite(
+                            beverage.uniqueId,
+                            beverage: beverage,
+                          ),
+                      onTap: () => _openDetail(beverage, heroTag: heroTag),
+                    );
+                  },
                 );
               },
             ),

@@ -93,53 +93,63 @@ class FavoriteScreen extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: favorites.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              mainAxisExtent: 256,
-            ),
-            itemBuilder: (context, index) {
-              final beverage = favorites[index];
-              final heroTag = 'favorite_${beverage.uniqueId}';
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const horizontalPadding = 16.0;
+              final availableWidth =
+                  (constraints.maxWidth - horizontalPadding * 2).clamp(
+                200.0,
+                2000.0,
+              );
 
-              // Gesture swipe (Dismissible) selain tap untuk menghapus dari Favorite
-              return Dismissible(
-                key: ValueKey('dismiss_fav_${beverage.uniqueId}'),
-                direction: DismissDirection.endToStart,
-                background: Container(
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.only(right: 16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.error.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.delete_outline_rounded,
-                    color: colorScheme.error,
-                    size: 28,
-                  ),
+              return GridView.builder(
+                padding: const EdgeInsets.all(horizontalPadding),
+                itemCount: favorites.length,
+                gridDelegate: BeverageCard.gridDelegateFor(
+                  context,
+                  availableWidth: availableWidth,
                 ),
-                onDismissed: (_) {
-                  context
-                      .read<FavoriteProvider>()
-                      .removeFavorite(beverage.uniqueId);
+                itemBuilder: (context, index) {
+                  final beverage = favorites[index];
+                  final heroTag = 'favorite_${beverage.uniqueId}';
+
+                  // Gesture swipe (Dismissible) selain tap untuk menghapus dari Favorite
+                  return Dismissible(
+                    key: ValueKey('dismiss_fav_${beverage.uniqueId}'),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 16),
+                      decoration: BoxDecoration(
+                        color: colorScheme.error.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: colorScheme.error,
+                        size: 28,
+                      ),
+                    ),
+                    onDismissed: (_) {
+                      context
+                          .read<FavoriteProvider>()
+                          .removeFavorite(beverage.uniqueId);
+                    },
+                    child: BeverageCard(
+                      beverage: beverage,
+                      heroTag: heroTag,
+                      isFavorite: true,
+                      onFavoriteTap: () => context
+                          .read<FavoriteProvider>()
+                          .removeFavorite(beverage.uniqueId),
+                      onRemoveTap: () => context
+                          .read<FavoriteProvider>()
+                          .removeFavorite(beverage.uniqueId),
+                      onTap: () =>
+                          _openDetail(context, beverage, heroTag: heroTag),
+                    ),
+                  );
                 },
-                child: BeverageCard(
-                  beverage: beverage,
-                  heroTag: heroTag,
-                  isFavorite: true,
-                  onFavoriteTap: () => context
-                      .read<FavoriteProvider>()
-                      .removeFavorite(beverage.uniqueId),
-                  onRemoveTap: () => context
-                      .read<FavoriteProvider>()
-                      .removeFavorite(beverage.uniqueId),
-                  onTap: () => _openDetail(context, beverage, heroTag: heroTag),
-                ),
               );
             },
           ),

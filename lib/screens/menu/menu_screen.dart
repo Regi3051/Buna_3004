@@ -169,26 +169,35 @@ class _MenuScreenState extends State<MenuScreen> {
         return RefreshIndicator(
           color: colorScheme.primary,
           onRefresh: () => context.read<CoffeeProvider>().fetchAllBeverages(),
-          child: GridView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: visibleBeverages.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              mainAxisExtent: 256,
-            ),
-            itemBuilder: (context, index) {
-              final beverage = visibleBeverages[index];
-              final heroTag = 'menu_${beverage.uniqueId}';
-              return BeverageCard(
-                beverage: beverage,
-                heroTag: heroTag,
-                isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                onFavoriteTap: () => context
-                    .read<FavoriteProvider>()
-                    .toggleFavorite(beverage.uniqueId, beverage: beverage),
-                onTap: () => _openDetail(beverage, heroTag: heroTag),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const horizontalPadding = 16.0;
+              final availableWidth =
+                  (constraints.maxWidth - horizontalPadding * 2).clamp(
+                200.0,
+                2000.0,
+              );
+
+              return GridView.builder(
+                padding: const EdgeInsets.all(horizontalPadding),
+                itemCount: visibleBeverages.length,
+                gridDelegate: BeverageCard.gridDelegateFor(
+                  context,
+                  availableWidth: availableWidth,
+                ),
+                itemBuilder: (context, index) {
+                  final beverage = visibleBeverages[index];
+                  final heroTag = 'menu_${beverage.uniqueId}';
+                  return BeverageCard(
+                    beverage: beverage,
+                    heroTag: heroTag,
+                    isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
+                    onFavoriteTap: () => context
+                        .read<FavoriteProvider>()
+                        .toggleFavorite(beverage.uniqueId, beverage: beverage),
+                    onTap: () => _openDetail(beverage, heroTag: heroTag),
+                  );
+                },
               );
             },
           ),

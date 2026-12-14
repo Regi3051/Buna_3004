@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_strings.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/favorite_provider.dart';
 
@@ -365,12 +366,16 @@ class _DetailImageFallback extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.local_cafe_rounded,
-                size: 64,
-                color: colorScheme.secondary,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.asset(
+                  AppStrings.logoAssetPath,
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.cover,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 'Gambar tidak tersedia',
                 style: TextStyle(color: colorScheme.secondary),

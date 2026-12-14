@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import 'package:buna_3004/core/constants/app_strings.dart';
+import 'package:buna_3004/core/themes/app_theme.dart';
 import 'package:buna_3004/main.dart';
 import 'package:buna_3004/providers/auth_provider.dart';
 import 'package:buna_3004/providers/coffee_provider.dart';
 import 'package:buna_3004/providers/favorite_provider.dart';
+import 'package:buna_3004/providers/filter_provider.dart';
 import 'package:buna_3004/screens/menu/beverage_detail_screen.dart';
+import 'package:buna_3004/screens/menu/menu_screen.dart';
 import 'package:buna_3004/services/coffee_api_service.dart';
 import 'package:buna_3004/services/firebase_auth_service.dart';
 import 'package:buna_3004/widgets/beverage_card.dart';
@@ -12,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_auth_gateway.dart';
@@ -571,6 +576,75 @@ void main() {
 
       await db.close();
       await gateway.dispose();
+    },
+  );
+
+  testWidgets(
+    'W2: Font kustom Poppins aktif, fallback gambar memakai logo lokal, dan GridView Menu responsif tanpa overflow',
+    (WidgetTester tester) async {
+      // 1. Verifikasi font kustom lokal diterapkan pada ThemeData Light & Dark
+      expect(AppTheme.lightTheme.textTheme.bodyMedium?.fontFamily, 'Poppins');
+      expect(AppTheme.darkTheme.textTheme.bodyMedium?.fontFamily, 'Poppins');
+
+      // 2. Simulasi ponsel Android sempit (320x640) dengan skala teks besar (1.4x)
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = createInMemoryDatabaseHelper();
+      final coffeeProvider = CoffeeProvider(
+        apiService: CoffeeApiService(client: _createSampleApiMockClient()),
+      );
+      final favoriteProvider = FavoriteProvider(databaseService: db);
+      await favoriteProvider.syncUser('uid_w2');
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CoffeeProvider>.value(value: coffeeProvider),
+            ChangeNotifierProvider<FilterProvider>(
+              create: (_) => FilterProvider(),
+            ),
+            ChangeNotifierProvider<FavoriteProvider>.value(
+              value: favoriteProvider,
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.4),
+              ),
+              child: child!,
+            ),
+            home: const MenuScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tidak ada overflow pada layar sempit + skala font besar
+      expect(tester.takeException(), isNull);
+      expect(find.byType(GridView), findsOneWidget);
+
+      // Pastikan placeholder lokal memakai aset buna_logo.png ketika URL gambar kosong
+      final logoAssetImages = tester
+          .widgetList<Image>(find.byType(Image))
+          .where(
+            (img) =>
+                img.image is AssetImage &&
+                (img.image as AssetImage).assetName == AppStrings.logoAssetPath,
+          );
+      expect(logoAssetImages, isNotEmpty);
+
+      // Pastikan pada layar ponsel (320dp) GridView menggunakan 2 kolom
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      final delegate =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.crossAxisCount, 2);
+
+      await db.close();
     },
   );
 }
