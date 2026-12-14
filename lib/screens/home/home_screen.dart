@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/coffee_provider.dart';
+import '../../providers/favorite_provider.dart';
 import '../../widgets/beverage_card.dart';
 import '../menu/beverage_detail_screen.dart';
 import '../menu/menu_screen.dart';
@@ -54,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
     final coffeeProvider = context.watch<CoffeeProvider>();
+    final favoriteProvider = context.watch<FavoriteProvider>();
     final displayName =
         user?.fullName.isNotEmpty == true ? user!.fullName : 'Coffee Lover';
 
@@ -74,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onExploreMenu: _handleExploreMenu,
                 ),
                 const SizedBox(height: 24),
-                _buildBeverageSections(coffeeProvider),
+                _buildBeverageSections(coffeeProvider, favoriteProvider),
               ],
             ),
           ),
@@ -83,7 +85,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBeverageSections(CoffeeProvider provider) {
+  Widget _buildBeverageSections(
+    CoffeeProvider provider,
+    FavoriteProvider favoriteProvider,
+  ) {
     switch (provider.status) {
       case CoffeeLoadStatus.initial:
       case CoffeeLoadStatus.loading:
@@ -146,6 +151,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 176,
                     child: BeverageCard(
                       beverage: beverage,
+                      isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
+                      onFavoriteTap: () => favoriteProvider
+                          .toggleFavorite(beverage.uniqueId),
                       onTap: () => _openDetail(beverage),
                     ),
                   );
@@ -172,6 +180,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 final beverage = popular[index];
                 return BeverageCard(
                   beverage: beverage,
+                  isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
+                  onFavoriteTap: () =>
+                      favoriteProvider.toggleFavorite(beverage.uniqueId),
                   onTap: () => _openDetail(beverage),
                 );
               },

@@ -6,6 +6,7 @@ import 'core/constants/app_strings.dart';
 import 'core/themes/app_theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/coffee_provider.dart';
+import 'providers/favorite_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/main_navigation_screen.dart';
 
@@ -19,10 +20,12 @@ class BunaApp extends StatelessWidget {
     super.key,
     this.authProvider,
     this.coffeeProvider,
+    this.favoriteProvider,
   });
 
   final AuthProvider? authProvider;
   final CoffeeProvider? coffeeProvider;
+  final FavoriteProvider? favoriteProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +36,9 @@ class BunaApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<CoffeeProvider>(
           create: (_) => coffeeProvider ?? CoffeeProvider(),
+        ),
+        ChangeNotifierProvider<FavoriteProvider>(
+          create: (_) => (favoriteProvider ?? FavoriteProvider())..loadFavorites(),
         ),
       ],
       child: MaterialApp(

@@ -305,7 +305,8 @@ void main() {
 
     await tester.tap(find.text('Favorite'));
     await tester.pumpAndSettle();
-    expect(find.text('Belum Ada Resep Favorit'), findsOneWidget);
+    expect(find.text('My Favorites'), findsOneWidget);
+    expect(find.text('No Favorites Yet'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();

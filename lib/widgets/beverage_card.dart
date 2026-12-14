@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../models/coffee_model.dart';
 
-/// Kartu minuman reusable untuk menampilkan ringkasan resep pada Home dan Menu.
+/// Kartu minuman reusable untuk menampilkan ringkasan resep pada Home, Menu, dan Favorite.
 class BeverageCard extends StatelessWidget {
   const BeverageCard({
     super.key,
     required this.beverage,
     this.onTap,
     this.onFavoriteTap,
+    this.onRemoveTap,
     this.isFavorite = false,
     this.expandImage = true,
   });
@@ -17,6 +18,7 @@ class BeverageCard extends StatelessWidget {
   final CoffeeModel beverage;
   final VoidCallback? onTap;
   final VoidCallback? onFavoriteTap;
+  final VoidCallback? onRemoveTap;
   final bool isFavorite;
   final bool expandImage;
 
@@ -33,6 +35,7 @@ class BeverageCard extends StatelessWidget {
       imageUrl: beverage.image,
       isFavorite: isFavorite,
       onFavoriteTap: onFavoriteTap,
+      onRemoveTap: onRemoveTap,
     );
 
     return Container(
@@ -114,11 +117,15 @@ class _BeverageThumbnail extends StatelessWidget {
     required this.imageUrl,
     required this.isFavorite,
     this.onFavoriteTap,
+    this.onRemoveTap,
   });
 
   final String imageUrl;
   final bool isFavorite;
   final VoidCallback? onFavoriteTap;
+  final VoidCallback? onRemoveTap;
+
+  static const Color _activeHeartColor = Color(0xFFC62828);
 
   @override
   Widget build(BuildContext context) {
@@ -152,26 +159,69 @@ class _BeverageThumbnail extends StatelessWidget {
         Positioned(
           top: 8,
           right: 8,
-          child: Material(
-            color: AppColors.surface.withValues(alpha: 0.9),
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onFavoriteTap,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(
-                  isFavorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  size: 18,
-                  color: AppColors.primary,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onRemoveTap != null) ...[
+                _OverlayIconButton(
+                  tooltip: 'Hapus dari Favorit',
+                  icon: Icons.delete_outline_rounded,
+                  iconColor: AppColors.primary,
+                  onTap: onRemoveTap,
                 ),
+                const SizedBox(width: 6),
+              ],
+              _OverlayIconButton(
+                tooltip:
+                    isFavorite ? 'Hapus dari Favorit' : 'Tambah ke Favorit',
+                icon: isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                iconColor:
+                    isFavorite ? _activeHeartColor : AppColors.secondary,
+                onTap: onFavoriteTap,
               ),
-            ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _OverlayIconButton extends StatelessWidget {
+  const _OverlayIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.iconColor,
+    this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final Color iconColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppColors.surface.withValues(alpha: 0.92),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(
+              icon,
+              size: 18,
+              color: iconColor,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

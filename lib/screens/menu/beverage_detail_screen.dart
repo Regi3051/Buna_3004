@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/preparation_guides.dart';
 import '../../models/coffee_model.dart';
+import '../../providers/favorite_provider.dart';
 
-/// Halaman detail resep minuman yang dipilih dari Home atau Menu.
-class BeverageDetailScreen extends StatefulWidget {
+/// Halaman detail resep minuman yang dipilih dari Home, Menu, atau Favorite.
+class BeverageDetailScreen extends StatelessWidget {
   const BeverageDetailScreen({
     super.key,
     required this.beverage,
-    this.initialIsFavorite = false,
   });
 
   final CoffeeModel beverage;
-  final bool initialIsFavorite;
+
+  static const Color _activeHeartColor = Color(0xFFC62828);
 
   /// Membuat rute dengan animasi Fade + Slide yang halus beserta animasi reverse.
   static Route<void> route(CoffeeModel beverage) {
@@ -44,30 +46,13 @@ class BeverageDetailScreen extends StatefulWidget {
   }
 
   @override
-  State<BeverageDetailScreen> createState() => _BeverageDetailScreenState();
-}
-
-class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
-  late bool _isFavorite;
-
-  @override
-  void initState() {
-    super.initState();
-    _isFavorite = widget.initialIsFavorite;
-  }
-
-  void _toggleFavorite() {
-    setState(() {
-      _isFavorite = !_isFavorite;
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final beverage = widget.beverage;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final isFavorite = context.select<FavoriteProvider, bool>(
+      (provider) => provider.isFavorite(beverage.uniqueId),
+    );
 
     final typeLabel = beverage.beverageType == BeverageType.coffee
         ? 'Coffee'
@@ -92,14 +77,16 @@ class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
         actions: [
           IconButton(
             key: const Key('detail_favorite_button'),
-            tooltip: _isFavorite ? 'Hapus dari Favorit' : 'Tambah ke Favorit',
+            tooltip: isFavorite ? 'Hapus dari Favorit' : 'Tambah ke Favorit',
             icon: Icon(
-              _isFavorite
+              isFavorite
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
-              color: colorScheme.primary,
+              color: isFavorite ? _activeHeartColor : colorScheme.secondary,
             ),
-            onPressed: _toggleFavorite,
+            onPressed: () {
+              context.read<FavoriteProvider>().toggleFavorite(beverage.uniqueId);
+            },
           ),
         ],
       ),
@@ -108,7 +95,6 @@ class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Gambar utama berukuran besar
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: SizedBox(
@@ -138,8 +124,6 @@ class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
               ),
             ),
             const SizedBox(height: 20),
-
-            // Nama minuman dan label kategori + suhu
             Text(
               beverage.title,
               style: textTheme.headlineSmall?.copyWith(
@@ -166,8 +150,6 @@ class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
               ],
             ),
             const SizedBox(height: 24),
-
-            // Deskripsi dari API
             _SectionCard(
               title: 'Deskripsi',
               child: Text(
@@ -178,8 +160,6 @@ class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
               ),
             ),
             const SizedBox(height: 16),
-
-            // Daftar Ingredients dari API
             _SectionCard(
               title: 'Ingredients',
               child: beverage.ingredients.isEmpty
@@ -217,8 +197,6 @@ class _BeverageDetailScreenState extends State<BeverageDetailScreen> {
                     ),
             ),
             const SizedBox(height: 16),
-
-            // Saran Penyajian lokal (terpisah dari data API)
             _SectionCard(
               title: 'Saran Penyajian',
               subtitle: 'Panduan penyajian lokal aplikasi Buna',

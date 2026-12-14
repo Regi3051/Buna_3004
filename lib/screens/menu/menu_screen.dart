@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/coffee_provider.dart';
+import '../../providers/favorite_provider.dart';
 import '../../widgets/beverage_card.dart';
 import 'beverage_detail_screen.dart';
 
@@ -40,8 +41,8 @@ class _MenuScreenState extends State<MenuScreen> {
       appBar: AppBar(
         title: const Text('Menu Minuman'),
       ),
-      body: Consumer<CoffeeProvider>(
-        builder: (context, provider, _) {
+      body: Consumer2<CoffeeProvider, FavoriteProvider>(
+        builder: (context, provider, favoriteProvider, _) {
           switch (provider.status) {
             case CoffeeLoadStatus.initial:
             case CoffeeLoadStatus.loading:
@@ -93,6 +94,10 @@ class _MenuScreenState extends State<MenuScreen> {
                     final beverage = provider.beverages[index];
                     return BeverageCard(
                       beverage: beverage,
+                      isFavorite:
+                          favoriteProvider.isFavorite(beverage.uniqueId),
+                      onFavoriteTap: () => favoriteProvider
+                          .toggleFavorite(beverage.uniqueId),
                       onTap: () => _openDetail(beverage),
                     );
                   },
