@@ -32,30 +32,24 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
-    const darkBackground = Color(0xFF1E1611);
-    const darkSurface = Color(0xFF2B2019);
-    const darkPrimary = Color(0xFFD7A878);
-    const darkSecondary = Color(0xFFB88961);
-    const darkText = Color(0xFFF5EAE0);
-
     const colorScheme = ColorScheme(
       brightness: Brightness.dark,
-      primary: darkPrimary,
-      onPrimary: Color(0xFF2A180D),
-      secondary: darkSecondary,
-      onSecondary: Color(0xFF2A180D),
-      tertiary: AppColors.accent,
-      onTertiary: Color(0xFF2A180D),
+      primary: AppColors.darkPrimary,
+      onPrimary: AppColors.darkText,
+      secondary: AppColors.darkSecondary,
+      onSecondary: AppColors.darkBackground,
+      tertiary: AppColors.darkAccent,
+      onTertiary: AppColors.darkBackground,
       error: Color(0xFFF2B8B5),
       onError: Color(0xFF601410),
-      surface: darkSurface,
-      onSurface: darkText,
+      surface: AppColors.darkSurface,
+      onSurface: AppColors.darkText,
     );
 
     return _buildTheme(
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: darkBackground,
-      inputFillColor: darkBackground.withValues(alpha: 0.6),
+      scaffoldBackgroundColor: AppColors.darkBackground,
+      inputFillColor: AppColors.darkBackground.withValues(alpha: 0.65),
     );
   }
 
@@ -64,6 +58,13 @@ class AppTheme {
     required Color scaffoldBackgroundColor,
     required Color inputFillColor,
   }) {
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final activeNavColor =
+        isDark ? colorScheme.onSurface : colorScheme.primary;
+    final inactiveNavColor = isDark
+        ? colorScheme.onSurface.withValues(alpha: 0.65)
+        : colorScheme.secondary;
+
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
@@ -85,6 +86,24 @@ class AppTheme {
           ),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colorScheme.surface,
+        titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: colorScheme.onSurface,
+        ),
+        contentTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 14,
+          color: colorScheme.onSurface,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colorScheme.surface,
+        modalBackgroundColor: colorScheme.surface,
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.primary,
@@ -95,11 +114,18 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: isDark ? colorScheme.secondary : colorScheme.primary,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: inputFillColor,
         prefixIconColor: colorScheme.secondary,
         suffixIconColor: colorScheme.secondary,
+        labelStyle: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.85)),
+        hintStyle: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.55)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
@@ -115,30 +141,30 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: colorScheme.primary,
+            color: isDark ? colorScheme.secondary : colorScheme.primary,
             width: 1.5,
           ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colorScheme.surface,
-        indicatorColor: colorScheme.tertiary.withValues(alpha: 0.25),
+        indicatorColor: colorScheme.tertiary.withValues(alpha: isDark ? 0.3 : 0.25),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: colorScheme.primary);
+            return IconThemeData(color: activeNavColor);
           }
-          return IconThemeData(color: colorScheme.secondary);
+          return IconThemeData(color: inactiveNavColor);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return TextStyle(
-              color: colorScheme.primary,
+              color: activeNavColor,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             );
           }
           return TextStyle(
-            color: colorScheme.secondary,
+            color: inactiveNavColor,
             fontSize: 12,
           );
         }),
@@ -172,6 +198,12 @@ class AppTheme {
           fontWeight: FontWeight.w400,
           color: colorScheme.onSurface,
           height: 1.5,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+          color: colorScheme.onSurface.withValues(alpha: 0.85),
+          height: 1.4,
         ),
       ),
     );

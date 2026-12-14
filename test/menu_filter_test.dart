@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:buna_3004/main.dart';
+import 'package:buna_3004/models/coffee_model.dart';
 import 'package:buna_3004/providers/auth_provider.dart';
 import 'package:buna_3004/providers/coffee_provider.dart';
 import 'package:buna_3004/providers/favorite_provider.dart';
@@ -160,6 +161,39 @@ void main() {
         filterProvider.filterBeverages(coffeeProvider.beverages).length,
         5,
       );
+    });
+
+    test('pilihan saling menggantikan dalam 1 kelompok dan item unknown tetap tampil saat All', () {
+      final filterProvider = FilterProvider();
+
+      // Pilih coffee lalu nonCoffee -> hanya nonCoffee yang aktif
+      filterProvider.applyFilters(
+        typeFilter: BeverageTypeFilter.coffee,
+        temperatureFilter: TemperatureFilter.hot,
+      );
+      expect(filterProvider.typeFilter, BeverageTypeFilter.coffee);
+      expect(filterProvider.temperatureFilter, TemperatureFilter.hot);
+
+      filterProvider.applyFilters(
+        typeFilter: BeverageTypeFilter.nonCoffee,
+        temperatureFilter: TemperatureFilter.cold,
+      );
+      expect(filterProvider.typeFilter, BeverageTypeFilter.nonCoffee);
+      expect(filterProvider.temperatureFilter, TemperatureFilter.cold);
+
+      // Item baru dari API yang belum ada di metadata overrides
+      final unknownBeverage = CoffeeModel.fromJson({
+        'id': 999,
+        'title': 'Mystery Elixir',
+        'description': '',
+        'ingredients': <String>[],
+        'image': '',
+      });
+
+      filterProvider.resetFilters();
+      final visibleAll = filterProvider.filterBeverages([unknownBeverage]);
+      expect(visibleAll.length, 1);
+      expect(visibleAll.first.title, 'Mystery Elixir');
     });
   });
 

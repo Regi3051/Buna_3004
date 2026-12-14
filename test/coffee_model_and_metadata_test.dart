@@ -56,6 +56,23 @@ void main() {
       expect(modelWithNull.ingredients, isEmpty);
       expect(modelWithNull.image, isEmpty);
     });
+
+    test('menangani id kosong/tidak valid, title kosong, dan image URL tidak valid', () {
+      final malformed = CoffeeModel.fromJson({
+        'id': 'bukan-angka',
+        'title': '   ',
+        'description': '',
+        'ingredients': <dynamic>[],
+        'image': 'not-a-valid-url',
+      });
+
+      expect(malformed.id, 0);
+      expect(malformed.uniqueId, 'hot_0');
+      expect(malformed.title, 'Minuman Tanpa Nama');
+      expect(malformed.description, isEmpty);
+      expect(malformed.ingredients, isEmpty);
+      expect(malformed.image, isEmpty);
+    });
   });
 
   group('CoffeeMetadata klasifikasi override dan fallback', () {

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:buna_3004/core/constants/app_colors.dart';
 import 'package:buna_3004/core/constants/app_strings.dart';
+import 'package:buna_3004/core/themes/app_theme.dart';
 import 'package:buna_3004/main.dart';
 import 'package:buna_3004/providers/auth_provider.dart';
 import 'package:buna_3004/providers/coffee_provider.dart';
@@ -84,13 +86,36 @@ void main() {
       expect(find.text('v${AppStrings.appVersion}'), findsOneWidget);
       expect(find.textContaining('Edit'), findsNothing);
 
-      // Uji toggle Dark Mode tersimpan di SharedPreferences
+      // Uji toggle Dark Mode tersimpan di SharedPreferences pada key `is_dark_mode`
+      expect(find.text('Tema Terang Aktif'), findsOneWidget);
       await tester.tap(find.byKey(const Key('theme_mode_switch')));
       await tester.pumpAndSettle();
       expect(find.text('Tema Gelap Aktif'), findsOneWidget);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(ThemeProvider.storageKey), 'dark');
+      expect(ThemeProvider.storageKey, 'is_dark_mode');
+      expect(prefs.getBool('is_dark_mode'), isTrue);
+
+      // Pastikan seluruh MaterialApp langsung memakai warna Dark Mode yang ditentukan
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.themeMode, ThemeMode.dark);
+      expect(AppTheme.lightTheme.colorScheme.primary, AppColors.primary);
+      expect(AppTheme.lightTheme.scaffoldBackgroundColor, AppColors.background);
+      expect(AppTheme.lightTheme.colorScheme.surface, AppColors.surface);
+      expect(AppTheme.darkTheme.colorScheme.primary, AppColors.darkPrimary);
+      expect(AppTheme.darkTheme.colorScheme.secondary, AppColors.darkSecondary);
+      expect(
+        AppTheme.darkTheme.scaffoldBackgroundColor,
+        AppColors.darkBackground,
+      );
+      expect(AppTheme.darkTheme.colorScheme.surface, AppColors.darkSurface);
+      expect(AppTheme.darkTheme.colorScheme.onSurface, AppColors.darkText);
+
+      // Simulasi buka ulang aplikasi -> ThemeProvider membaca `is_dark_mode`
+      final reopenedThemeProvider = ThemeProvider();
+      await reopenedThemeProvider.loadTheme();
+      expect(reopenedThemeProvider.isDarkMode, isTrue);
+      expect(reopenedThemeProvider.themeMode, ThemeMode.dark);
 
       await db.close();
       await gateway.dispose();
@@ -101,7 +126,7 @@ void main() {
     'Skenario Logout: Cancel tetap di Profile; Logout mengarahkan ke Login, blokir Back ke Home, dan pertahankan Favorite SQLite & tema',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({
-        ThemeProvider.storageKey: 'dark',
+        ThemeProvider.storageKey: true,
       });
 
       final db = createInMemoryDatabaseHelper();
@@ -162,7 +187,11 @@ void main() {
       // 4. Data Favorite di SQLite dan tema di SharedPreferences tetap utuh
       expect(await db.getFavoriteIds('uid_dewi'), ['hot_1']);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(ThemeProvider.storageKey), 'dark');
+      expect(prefs.getBool('is_dark_mode'), isTrue);
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
 
       // 5. Login kembali -> Favorite dan tema tetap tersedia
       await tester.enterText(

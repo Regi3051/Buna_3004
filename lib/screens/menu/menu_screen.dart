@@ -73,6 +73,14 @@ class _MenuScreenState extends State<MenuScreen> {
       appBar: AppBar(
         title: const Text('Menu Minuman'),
         actions: [
+          IconButton(
+            key: const Key('menu_refresh_button'),
+            tooltip: 'Muat Ulang Menu',
+            onPressed: coffeeProvider.isLoading
+                ? null
+                : () => context.read<CoffeeProvider>().fetchAllBeverages(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(

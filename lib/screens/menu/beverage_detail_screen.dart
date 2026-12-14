@@ -17,7 +17,8 @@ class BeverageDetailScreen extends StatelessWidget {
   final CoffeeModel beverage;
   final String? heroTag;
 
-  static const Color _activeHeartColor = Color(0xFFC62828);
+  static const Color _lightHeartColor = Color(0xFFC62828);
+  static const Color _darkHeartColor = Color(0xFFEF5350);
 
   /// Membuat rute dengan animasi Fade + Slide yang halus beserta animasi reverse.
   static Route<void> route(
@@ -76,6 +77,9 @@ class BeverageDetailScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final activeHeartColor = theme.brightness == Brightness.dark
+        ? _darkHeartColor
+        : _lightHeartColor;
     final isFavorite =
         context.watch<FavoriteProvider>().isFavorite(beverage.uniqueId);
 
@@ -139,7 +143,7 @@ class BeverageDetailScreen extends StatelessWidget {
               isFavorite
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
-              color: isFavorite ? _activeHeartColor : colorScheme.secondary,
+              color: isFavorite ? activeHeartColor : colorScheme.secondary,
             ),
             onPressed: () => context
                 .read<FavoriteProvider>()

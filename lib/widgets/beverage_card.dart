@@ -160,12 +160,16 @@ class _BeverageThumbnail extends StatelessWidget {
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onRemoveTap;
 
-  static const Color _activeHeartColor = Color(0xFFC62828);
+  static const Color _lightHeartColor = Color(0xFFC62828);
+  static const Color _darkHeartColor = Color(0xFFEF5350);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final activeHeartColor = theme.brightness == Brightness.dark
+        ? _darkHeartColor
+        : _lightHeartColor;
 
     final baseImage = imageUrl.isEmpty
         ? const _ThumbnailFallback()
@@ -217,7 +221,7 @@ class _BeverageThumbnail extends StatelessWidget {
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
                 iconColor:
-                    isFavorite ? _activeHeartColor : colorScheme.secondary,
+                    isFavorite ? activeHeartColor : colorScheme.secondary,
                 onTap: onFavoriteTap,
               ),
             ],

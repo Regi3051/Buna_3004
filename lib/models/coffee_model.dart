@@ -46,7 +46,7 @@ class CoffeeModel {
   /// dengan uniqueId serta klasifikasi metadata lokal.
   factory CoffeeModel.fromJson(
     Map<String, dynamic> json, {
-    required SourceCategory sourceCategory,
+    SourceCategory sourceCategory = SourceCategory.hotEndpoint,
   }) {
     final parsedId = _parseId(json['id']);
     final uniqueId = buildUniqueId(
@@ -56,7 +56,7 @@ class CoffeeModel {
     final title = _parseText(json['title'], fallback: 'Minuman Tanpa Nama');
     final description = _parseText(json['description']);
     final ingredients = _parseIngredients(json['ingredients']);
-    final image = _parseText(json['image']);
+    final image = _parseImageUrl(json['image']);
 
     final classification = CoffeeMetadata.classify(
       uniqueId: uniqueId,
@@ -124,6 +124,9 @@ class CoffeeModel {
     if (rawId is int) {
       return rawId;
     }
+    if (rawId is num) {
+      return rawId.toInt();
+    }
     if (rawId is String) {
       return int.tryParse(rawId.trim()) ?? 0;
     }
@@ -136,6 +139,20 @@ class CoffeeModel {
     }
     final text = value.toString().trim();
     return text.isEmpty ? fallback : text;
+  }
+
+  static String _parseImageUrl(dynamic value) {
+    final raw = _parseText(value);
+    if (raw.isEmpty || raw.toLowerCase() == 'null') {
+      return '';
+    }
+    final uri = Uri.tryParse(raw);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      return '';
+    }
+    return raw;
   }
 
   /// Menangani variasi data ingredients (null, kosong, atau string tunggal).

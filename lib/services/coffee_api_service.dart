@@ -82,7 +82,7 @@ class CoffeeApiService {
         );
       }
 
-      final decoded = jsonDecode(response.body);
+      final decoded = jsonDecode(_decodeResponseBody(response));
       if (decoded is! List) {
         throw const CoffeeApiException(
           'Format data dari server tidak sesuai.',
@@ -112,10 +112,23 @@ class CoffeeApiService {
       throw const CoffeeApiException(
         'Data dari server tidak dapat dibaca.',
       );
-    } catch (_) {
+    } catch (error) {
+      if (error.toString().contains('SocketException')) {
+        throw const CoffeeApiException(
+          'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+        );
+      }
       throw const CoffeeApiException(
         'Terjadi kesalahan saat mengambil data minuman.',
       );
+    }
+  }
+
+  static String _decodeResponseBody(http.Response response) {
+    try {
+      return utf8.decode(response.bodyBytes);
+    } on FormatException {
+      return response.body;
     }
   }
 }
