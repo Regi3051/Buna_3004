@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../menu/menu_screen.dart';
 
 /// Tampilan awal sederhana aplikasi Buna.
 class HomeScreen extends StatelessWidget {
@@ -90,6 +91,17 @@ class HomeScreen extends StatelessWidget {
                       color: AppColors.text.withValues(alpha: 0.8),
                     ),
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MenuScreen(),
+                        ),
+                      );
+                    },
+                    child: const Text('Jelajahi Menu'),
                   ),
                 ],
               ),

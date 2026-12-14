@@ -1,0 +1,127 @@
+import '../core/constants/coffee_metadata.dart';
+
+/// Asal endpoint API tempat data minuman diambil.
+enum SourceCategory {
+  hotEndpoint,
+  icedEndpoint,
+}
+
+/// Jenis minuman berdasarkan bahan utamanya.
+enum BeverageType {
+  coffee,
+  nonCoffee,
+}
+
+/// Karakteristik suhu penyajian minuman yang sebenarnya.
+enum BeverageTemperature {
+  hot,
+  cold,
+}
+
+/// Model data minuman untuk aplikasi Buna.
+class CoffeeModel {
+  const CoffeeModel({
+    required this.id,
+    required this.uniqueId,
+    required this.title,
+    required this.description,
+    required this.ingredients,
+    required this.image,
+    required this.sourceCategory,
+    required this.beverageType,
+    required this.temperature,
+  });
+
+  final int id;
+  final String uniqueId;
+  final String title;
+  final String description;
+  final List<String> ingredients;
+  final String image;
+  final SourceCategory sourceCategory;
+  final BeverageType beverageType;
+  final BeverageTemperature temperature;
+
+  /// Membuat objek [CoffeeModel] dari JSON API dan melengkapinya
+  /// dengan uniqueId serta klasifikasi metadata lokal.
+  factory CoffeeModel.fromJson(
+    Map<String, dynamic> json, {
+    required SourceCategory sourceCategory,
+  }) {
+    final parsedId = _parseId(json['id']);
+    final uniqueId = buildUniqueId(
+      id: parsedId,
+      sourceCategory: sourceCategory,
+    );
+    final title = _parseText(json['title'], fallback: 'Minuman Tanpa Nama');
+    final description = _parseText(json['description']);
+    final ingredients = _parseIngredients(json['ingredients']);
+    final image = _parseText(json['image']);
+
+    final classification = CoffeeMetadata.classify(
+      uniqueId: uniqueId,
+      title: title,
+      description: description,
+      ingredients: ingredients,
+      sourceCategory: sourceCategory,
+    );
+
+    return CoffeeModel(
+      id: parsedId,
+      uniqueId: uniqueId,
+      title: title,
+      description: description,
+      ingredients: ingredients,
+      image: image,
+      sourceCategory: sourceCategory,
+      beverageType: classification.beverageType,
+      temperature: classification.temperature,
+    );
+  }
+
+  /// Menghasilkan ID unik lintas endpoint, misalnya `hot_1` atau `iced_1`.
+  static String buildUniqueId({
+    required int id,
+    required SourceCategory sourceCategory,
+  }) {
+    final prefix =
+        sourceCategory == SourceCategory.hotEndpoint ? 'hot' : 'iced';
+    return '${prefix}_$id';
+  }
+
+  static int _parseId(dynamic rawId) {
+    if (rawId is int) {
+      return rawId;
+    }
+    if (rawId is String) {
+      return int.tryParse(rawId.trim()) ?? 0;
+    }
+    return 0;
+  }
+
+  static String _parseText(dynamic value, {String fallback = ''}) {
+    if (value == null) {
+      return fallback;
+    }
+    final text = value.toString().trim();
+    return text.isEmpty ? fallback : text;
+  }
+
+  /// Menangani variasi data ingredients (null, kosong, atau string tunggal).
+  static List<String> _parseIngredients(dynamic rawIngredients) {
+    if (rawIngredients is List) {
+      return rawIngredients
+          .map((item) => item?.toString().trim() ?? '')
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+    if (rawIngredients is String) {
+      return rawIngredients
+          .split(',')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+    return const [];
+  }
+}
