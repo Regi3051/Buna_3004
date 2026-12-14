@@ -1,30 +1,14 @@
-import 'package:buna_3004/core/constants/preparation_guides.dart';
 import 'package:buna_3004/models/coffee_model.dart';
 import 'package:buna_3004/providers/favorite_provider.dart';
 import 'package:buna_3004/screens/menu/beverage_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_auth_gateway.dart';
 
 void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-  });
-
-  group('PreparationGuides lokal', () {
-    test('menyediakan panduan penyajian untuk menu kopi dan non-kopi', () {
-      expect(PreparationGuides.getSteps('hot_1'), isNotNull);
-      expect(PreparationGuides.getSteps('hot_9'), isNotNull);
-      expect(PreparationGuides.getSteps('iced_3'), isNotNull);
-    });
-
-    test('mengembalikan null untuk menu yang belum memiliki panduan', () {
-      expect(PreparationGuides.getSteps('hot_999'), isNull);
-    });
-  });
-
-  group('BeverageDetailScreen', () {
+  group('BeverageDetailScreen Katalog, Hero, Gesture, dan Dark Mode', () {
     const blackCoffee = CoffeeModel(
       id: 1,
       uniqueId: 'hot_1',
@@ -61,12 +45,16 @@ void main() {
       temperature: BeverageTemperature.cold,
     );
 
-    testWidgets('menampilkan data sesuai minuman kopi dan non-kopi yang dipilih', (
+    testWidgets('menampilkan informasi katalog kopi dan non-kopi tanpa tutorial resep', (
       WidgetTester tester,
     ) async {
+      final db = createInMemoryDatabaseHelper();
+      final favProvider = FavoriteProvider(databaseHelper: db);
+      await favProvider.syncUser('uid_1');
+
       await tester.pumpWidget(
-        ChangeNotifierProvider<FavoriteProvider>(
-          create: (_) => FavoriteProvider(),
+        ChangeNotifierProvider<FavoriteProvider>.value(
+          value: favProvider,
           child: const MaterialApp(
             home: BeverageDetailScreen(beverage: blackCoffee),
           ),
@@ -74,18 +62,16 @@ void main() {
       );
 
       expect(find.text('Black Coffee'), findsWidgets);
-      expect(find.text('Coffee'), findsNWidgets(2));
-      expect(find.text('Hot'), findsOneWidget);
+      expect(find.text('Coffee'), findsNWidgets(3));
+      expect(find.text('Hot'), findsNWidgets(2));
       expect(find.text('Steeped in hot water, served warm.'), findsOneWidget);
-      expect(find.text('Saran Penyajian'), findsOneWidget);
-      expect(
-        find.text(PreparationGuides.getSteps('hot_1')!.first),
-        findsOneWidget,
-      );
+      expect(find.text('Informasi Katalog'), findsOneWidget);
+      expect(find.text('Komposisi (Ingredients)'), findsOneWidget);
+      expect(find.text('Saran Penyajian'), findsNothing);
 
       await tester.pumpWidget(
-        ChangeNotifierProvider<FavoriteProvider>(
-          create: (_) => FavoriteProvider(),
+        ChangeNotifierProvider<FavoriteProvider>.value(
+          value: favProvider,
           child: const MaterialApp(
             home: BeverageDetailScreen(beverage: orangeJuice),
           ),
@@ -93,39 +79,40 @@ void main() {
       );
 
       expect(find.text('Orange Juice'), findsWidgets);
-      expect(find.text('Non-Coffee'), findsOneWidget);
-      expect(find.text('Cold'), findsOneWidget);
+      expect(find.text('Non-Coffee'), findsNWidgets(2));
+      expect(find.text('Cold'), findsNWidgets(2));
       expect(find.text('Fresh oranges'), findsOneWidget);
-      expect(
-        find.text(PreparationGuides.getSteps('hot_18')!.first),
-        findsOneWidget,
-      );
+
+      await db.close();
     });
 
-    testWidgets('menampilkan pesan fallback saat panduan penyajian belum tersedia', (
+    testWidgets('menangani deskripsi dan komposisi kosong', (
       WidgetTester tester,
     ) async {
+      final db = createInMemoryDatabaseHelper();
+      final favProvider = FavoriteProvider(databaseHelper: db);
+
       await tester.pumpWidget(
-        ChangeNotifierProvider<FavoriteProvider>(
-          create: (_) => FavoriteProvider(),
+        ChangeNotifierProvider<FavoriteProvider>.value(
+          value: favProvider,
           child: const MaterialApp(
             home: BeverageDetailScreen(beverage: unknownBeverage),
           ),
         ),
       );
 
-      expect(
-        find.text('Preparation guide is not available yet'),
-        findsOneWidget,
-      );
       expect(find.text('Deskripsi belum tersedia.'), findsOneWidget);
-      expect(find.text('Bahan belum tersedia.'), findsOneWidget);
+      expect(find.text('Komposisi belum tersedia.'), findsOneWidget);
+
+      await db.close();
     });
 
-    testWidgets('tombol favorite toggle, animasi Fade+Slide, dan tombol kembali berfungsi', (
+    testWidgets('Hero animation, Fade+Slide, double-tap favorite, dan tombol kembali berfungsi', (
       WidgetTester tester,
     ) async {
-      final favoriteProvider = FavoriteProvider();
+      final db = createInMemoryDatabaseHelper();
+      final favoriteProvider = FavoriteProvider(databaseHelper: db);
+      await favoriteProvider.syncUser('uid_1');
 
       await tester.pumpWidget(
         ChangeNotifierProvider<FavoriteProvider>.value(
@@ -138,7 +125,10 @@ void main() {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(context).push(
-                        BeverageDetailScreen.route(orangeJuice),
+                        BeverageDetailScreen.route(
+                          orangeJuice,
+                          heroTag: 'test_hero_hot_18',
+                        ),
                       );
                     },
                     child: const Text('Buka Detail'),
@@ -159,13 +149,22 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.byType(BeverageDetailScreen), findsOneWidget);
+      expect(find.byType(Hero), findsOneWidget);
 
-      // Uji toggle tombol favorite dan perubahan state di provider
-      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
-      await tester.tap(find.byKey(const Key('detail_favorite_button')));
-      await tester.pump();
-      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+      // Uji gesture double-tap pada gambar untuk toggle Favorite
+      final imageArea = find.byKey(const Key('detail_image_double_tap'));
+      await tester.tap(imageArea);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(imageArea);
+      await tester.pumpAndSettle();
+
       expect(favoriteProvider.isFavorite(orangeJuice.uniqueId), isTrue);
+      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+
+      // Uji tombol favorite di AppBar
+      await tester.tap(find.byKey(const Key('detail_favorite_button')));
+      await tester.pumpAndSettle();
+      expect(favoriteProvider.isFavorite(orangeJuice.uniqueId), isFalse);
 
       // Uji tombol kembali dengan animasi reverse
       await tester.tap(find.byKey(const Key('detail_back_button')));
@@ -173,6 +172,8 @@ void main() {
 
       expect(find.byType(BeverageDetailScreen), findsNothing);
       expect(find.text('Buka Detail'), findsOneWidget);
+
+      await db.close();
     });
   });
 }

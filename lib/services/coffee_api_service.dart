@@ -15,7 +15,7 @@ class CoffeeApiException implements Exception {
   String toString() => message;
 }
 
-/// Service untuk mengambil daftar resep minuman dari SampleAPIs.
+/// Service untuk mengambil daftar katalog minuman dari SampleAPIs.
 class CoffeeApiService {
   CoffeeApiService({
     http.Client? client,

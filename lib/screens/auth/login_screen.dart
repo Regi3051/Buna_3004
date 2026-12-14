@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/constants/app_validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/auth_header.dart';
 import 'register_screen.dart';
 
-/// Halaman masuk (Login) dengan desain minimalis cokelat dan krem.
+/// Halaman masuk (Login) dengan desain minimalis yang mendukung Light/Dark Mode.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -38,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    await authProvider.login(
+    await authProvider.loginWithEmail(
       email: _emailController.text,
       password: _passwordController.text,
     );
@@ -56,9 +55,11 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -68,10 +69,10 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.35),
+                    color: colorScheme.tertiary.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Form(
@@ -134,12 +135,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         key: const Key('login_submit_button'),
                         onPressed: authProvider.isLoading ? null : _submit,
                         child: authProvider.isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: AppColors.surface,
+                                  color: colorScheme.onPrimary,
                                 ),
                               )
                             : const Text('Login'),

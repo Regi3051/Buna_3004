@@ -1,7 +1,9 @@
 import 'package:buna_3004/core/constants/app_validators.dart';
-import 'package:buna_3004/services/auth_service.dart';
+import 'package:buna_3004/services/firebase_auth_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_auth_gateway.dart';
 
 void main() {
   setUp(() {
@@ -34,99 +36,107 @@ void main() {
     });
   });
 
-  group('AuthService lokal', () {
-    test('registrasi menyimpan hash + salt tanpa password teks biasa', () async {
-      final service = AuthService();
-      const plainPassword = 'kopiHitam99';
+  group('FirebaseAuthService & error mapping', () {
+    test('memetakan seluruh kode galat FirebaseAuth ke pesan Bahasa Indonesia', () {
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('email-already-in-use'),
+        contains('sudah terdaftar'),
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('invalid-email'),
+        'Format email tidak valid.',
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('weak-password'),
+        contains('minimal 6 karakter'),
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('user-not-found'),
+        contains('belum terdaftar'),
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('wrong-password'),
+        'Email atau password salah.',
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('invalid-credential'),
+        'Email atau password salah.',
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('too-many-requests'),
+        contains('Terlalu banyak percobaan'),
+      );
+      expect(
+        FirebaseAuthGateway.mapFirebaseErrorCode('network-request-failed'),
+        contains('koneksi'),
+      );
+    });
 
-      final user = await service.register(
+    test('registerWithEmail menyimpan profil user ke SQLite tanpa password dan tidak menyimpan password di SharedPreferences', () async {
+      final gateway = FakeAuthGateway();
+      final db = createInMemoryDatabaseHelper();
+      final service = FirebaseAuthService(gateway: gateway, databaseHelper: db);
+
+      final user = await service.registerWithEmail(
         fullName: 'Rani Putri',
         email: 'rani@buna.app',
-        password: plainPassword,
+        password: 'password123',
       );
 
+      expect(user.uid, isNotEmpty);
       expect(user.fullName, 'Rani Putri');
       expect(user.email, 'rani@buna.app');
 
+      // Profil tersimpan di SQLite (tanpa kolom password)
+      final sqliteUser = await db.getUserByUid(user.uid);
+      expect(sqliteUser?.fullName, 'Rani Putri');
+      expect(sqliteUser?.email, 'rani@buna.app');
+
+      // SharedPreferences tidak menyimpan akun atau password
       final prefs = await SharedPreferences.getInstance();
-      final rawUsers = prefs.getString('buna_registered_users') ?? '';
-      expect(rawUsers, isNotEmpty);
-      expect(rawUsers.contains(plainPassword), isFalse);
-      expect(rawUsers.contains('passwordHash'), isTrue);
-      expect(rawUsers.contains('salt'), isTrue);
+      expect(prefs.getKeys(), isEmpty);
+
+      await db.close();
+      await gateway.dispose();
     });
 
-    test('registrasi email yang sama melempar AuthException', () async {
-      final service = AuthService();
-      await service.register(
-        fullName: 'Rani Putri',
-        email: 'rani@buna.app',
-        password: 'password123',
-      );
+    test('authStateChanges, loginWithEmail benar, loginWithEmail salah, dan logout berjalan konsisten', () async {
+      final gateway = FakeAuthGateway();
+      final db = createInMemoryDatabaseHelper();
+      final service = FirebaseAuthService(gateway: gateway, databaseHelper: db);
 
-      expect(
-        () => service.register(
-          fullName: 'Rani Lain',
-          email: 'RANI@buna.app',
-          password: 'password456',
-        ),
-        throwsA(isA<AuthException>()),
-      );
-    });
-
-    test('login akun benar menyimpan sesi dan logout menghapus sesi', () async {
-      final service = AuthService();
-      await service.register(
+      await service.registerWithEmail(
         fullName: 'Andi Wijaya',
         email: 'andi@buna.app',
         password: 'password123',
       );
-
-      expect(await service.getCurrentUser(), isNull);
-
-      final loggedInUser = await service.login(
-        email: 'andi@buna.app',
-        password: 'password123',
-      );
-      expect(loggedInUser.fullName, 'Andi Wijaya');
-      expect((await service.getCurrentUser())?.email, 'andi@buna.app');
-
       await service.logout();
-      expect(await service.getCurrentUser(), isNull);
-
-      // Pastikan akun tetap tersimpan di penyimpanan lokal saat membuat instance baru
-      final newServiceInstance = AuthService();
-      final reloginUser = await newServiceInstance.login(
-        email: 'andi@buna.app',
-        password: 'password123',
-      );
-      expect(reloginUser.email, 'andi@buna.app');
-      expect(reloginUser.fullName, 'Andi Wijaya');
-    });
-
-    test('login akun salah melempar AuthException', () async {
-      final service = AuthService();
-      await service.register(
-        fullName: 'Andi Wijaya',
-        email: 'andi@buna.app',
-        password: 'password123',
-      );
 
       expect(
-        () => service.login(
+        () => service.loginWithEmail(
           email: 'andi@buna.app',
-          password: 'passwordSalah',
+          password: 'salah',
         ),
         throwsA(isA<AuthException>()),
       );
 
-      expect(
-        () => service.login(
-          email: 'tidakada@buna.app',
-          password: 'password123',
-        ),
-        throwsA(isA<AuthException>()),
+      final states = <String?>[];
+      final sub = service.authStateChanges().listen((u) => states.add(u?.uid));
+      await Future<void>.delayed(Duration.zero);
+
+      final loggedIn = await service.loginWithEmail(
+        email: 'andi@buna.app',
+        password: 'password123',
       );
+      await Future<void>.delayed(Duration.zero);
+      await service.logout();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(states, containsAllInOrder([null, loggedIn.uid, null]));
+
+      await sub.cancel();
+      await db.close();
+      await gateway.dispose();
     });
   });
 }

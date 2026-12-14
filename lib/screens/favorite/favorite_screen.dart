@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/coffee_provider.dart';
 import '../../providers/favorite_provider.dart';
 import '../../widgets/beverage_card.dart';
 import '../menu/beverage_detail_screen.dart';
 
-/// Halaman daftar minuman favorit pengguna.
+/// Halaman daftar minuman favorit pengguna yang disimpan di SQLite per UID.
 class FavoriteScreen extends StatelessWidget {
   const FavoriteScreen({super.key});
 
-  void _openDetail(BuildContext context, CoffeeModel beverage) {
+  void _openDetail(
+    BuildContext context,
+    CoffeeModel beverage, {
+    required String heroTag,
+  }) {
     Navigator.of(context).push(
-      BeverageDetailScreen.route(beverage),
+      BeverageDetailScreen.route(beverage, heroTag: heroTag),
     );
   }
 
@@ -43,12 +46,13 @@ class FavoriteScreen extends StatelessWidget {
     required FavoriteProvider favoriteProvider,
     required List<CoffeeModel> favorites,
   }) {
-    // Jika masih ada ID favorit tersimpan sementara data API sedang dimuat
+    final colorScheme = Theme.of(context).colorScheme;
+
     if (favoriteProvider.favoriteIds.isNotEmpty &&
         coffeeProvider.isLoading &&
         favorites.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: colorScheme.primary),
       );
     }
 
@@ -67,14 +71,38 @@ class FavoriteScreen extends StatelessWidget {
       ),
       itemBuilder: (context, index) {
         final beverage = favorites[index];
-        return BeverageCard(
-          beverage: beverage,
-          isFavorite: true,
-          onFavoriteTap: () =>
-              favoriteProvider.removeFavorite(beverage.uniqueId),
-          onRemoveTap: () =>
-              favoriteProvider.removeFavorite(beverage.uniqueId),
-          onTap: () => _openDetail(context, beverage),
+        final heroTag = 'favorite_${beverage.uniqueId}';
+
+        // Gesture swipe (Dismissible) selain tap untuk menghapus dari Favorite
+        return Dismissible(
+          key: ValueKey('dismiss_fav_${beverage.uniqueId}'),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 16),
+            decoration: BoxDecoration(
+              color: colorScheme.error.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(
+              Icons.delete_outline_rounded,
+              color: colorScheme.error,
+              size: 28,
+            ),
+          ),
+          onDismissed: (_) {
+            favoriteProvider.removeFavorite(beverage.uniqueId);
+          },
+          child: BeverageCard(
+            beverage: beverage,
+            heroTag: heroTag,
+            isFavorite: true,
+            onFavoriteTap: () =>
+                favoriteProvider.removeFavorite(beverage.uniqueId),
+            onRemoveTap: () =>
+                favoriteProvider.removeFavorite(beverage.uniqueId),
+            onTap: () => _openDetail(context, beverage, heroTag: heroTag),
+          ),
         );
       },
     );
@@ -86,6 +114,7 @@ class _EmptyFavoritesState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
@@ -98,24 +127,24 @@ class _EmptyFavoritesState extends StatelessWidget {
               width: 84,
               height: 84,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: colorScheme.surface,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.accent.withValues(alpha: 0.4),
+                  color: colorScheme.tertiary.withValues(alpha: 0.4),
                   width: 1.5,
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.favorite_border_rounded,
                 size: 40,
-                color: AppColors.secondary,
+                color: colorScheme.secondary,
               ),
             ),
             const SizedBox(height: 18),
             Text(
               'No Favorites Yet',
               style: textTheme.headlineSmall?.copyWith(
-                color: AppColors.primary,
+                color: colorScheme.primary,
                 fontWeight: FontWeight.w700,
               ),
               textAlign: TextAlign.center,
@@ -124,7 +153,7 @@ class _EmptyFavoritesState extends StatelessWidget {
             Text(
               'Save your favorite drinks and find them here.',
               style: textTheme.bodyMedium?.copyWith(
-                color: AppColors.secondary,
+                color: colorScheme.secondary,
               ),
               textAlign: TextAlign.center,
             ),

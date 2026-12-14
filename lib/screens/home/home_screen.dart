@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_strings.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/coffee_provider.dart';
@@ -10,7 +10,7 @@ import '../../widgets/beverage_card.dart';
 import '../menu/beverage_detail_screen.dart';
 import '../menu/menu_screen.dart';
 
-/// Halaman utama aplikasi Buna setelah login.
+/// Halaman utama aplikasi katalog minuman Buna setelah login.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.onExploreMenu});
 
@@ -33,9 +33,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _openDetail(CoffeeModel beverage) {
+  void _openDetail(CoffeeModel beverage, {required String heroTag}) {
     Navigator.of(context).push(
-      BeverageDetailScreen.route(beverage),
+      BeverageDetailScreen.route(beverage, heroTag: heroTag),
     );
   }
 
@@ -56,14 +56,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = context.watch<AuthProvider>().currentUser;
     final coffeeProvider = context.watch<CoffeeProvider>();
     final favoriteProvider = context.watch<FavoriteProvider>();
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     final displayName =
         user?.fullName.isNotEmpty == true ? user!.fullName : 'Coffee Lover';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
+          color: colorScheme.primary,
           onRefresh: coffeeProvider.fetchAllBeverages,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -89,18 +92,20 @@ class _HomeScreenState extends State<HomeScreen> {
     CoffeeProvider provider,
     FavoriteProvider favoriteProvider,
   ) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     switch (provider.status) {
       case CoffeeLoadStatus.initial:
       case CoffeeLoadStatus.loading:
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 48),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(color: AppColors.primary),
-                SizedBox(height: 12),
-                Text('Memuat rekomendasi minuman...'),
+                CircularProgressIndicator(color: colorScheme.primary),
+                const SizedBox(height: 12),
+                const Text('Memuat katalog minuman...'),
               ],
             ),
           ),
@@ -119,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return _HomeFeedbackCard(
           icon: Icons.coffee_outlined,
           title: 'Belum Ada Minuman',
-          message: 'Data minuman dari server masih kosong.',
+          message: 'Katalog minuman dari server masih kosong.',
           buttonLabel: 'Muat Ulang',
           onPressed: provider.retry,
         );
@@ -147,14 +152,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
                   final beverage = featured[index];
+                  final heroTag = 'featured_${beverage.uniqueId}';
                   return SizedBox(
                     width: 176,
                     child: BeverageCard(
                       beverage: beverage,
-                      isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
-                      onFavoriteTap: () => favoriteProvider
-                          .toggleFavorite(beverage.uniqueId),
-                      onTap: () => _openDetail(beverage),
+                      heroTag: heroTag,
+                      isFavorite:
+                          favoriteProvider.isFavorite(beverage.uniqueId),
+                      onFavoriteTap: () =>
+                          favoriteProvider.toggleFavorite(beverage.uniqueId),
+                      onTap: () => _openDetail(beverage, heroTag: heroTag),
                     ),
                   );
                 },
@@ -178,12 +186,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               itemBuilder: (context, index) {
                 final beverage = popular[index];
+                final heroTag = 'popular_${beverage.uniqueId}';
                 return BeverageCard(
                   beverage: beverage,
+                  heroTag: heroTag,
                   isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
                   onFavoriteTap: () =>
                       favoriteProvider.toggleFavorite(beverage.uniqueId),
-                  onTap: () => _openDetail(beverage),
+                  onTap: () => _openDetail(beverage, heroTag: heroTag),
                 );
               },
             ),
@@ -204,20 +214,21 @@ class _WelcomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.35),
+          color: colorScheme.tertiary.withValues(alpha: 0.35),
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
+            color: colorScheme.primary.withValues(alpha: 0.06),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -226,18 +237,35 @@ class _WelcomeHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Halo, $userName',
-            style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.secondary,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  AppStrings.logoAssetPath,
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Halo, $userName',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.secondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
             'Good Coffee, Good Mood',
             style: textTheme.headlineSmall?.copyWith(
-              color: AppColors.primary,
+              color: colorScheme.primary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -245,7 +273,7 @@ class _WelcomeHeader extends StatelessWidget {
           Text(
             'Find your perfect sip',
             style: textTheme.titleMedium?.copyWith(
-              color: AppColors.secondary,
+              color: colorScheme.secondary,
             ),
           ),
           const SizedBox(height: 16),
@@ -272,6 +300,7 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return Row(
@@ -282,7 +311,7 @@ class _SectionHeader extends StatelessWidget {
             title,
             style: textTheme.headlineSmall?.copyWith(
               fontSize: 18,
-              color: AppColors.text,
+              color: colorScheme.onSurface,
               fontWeight: FontWeight.w700,
             ),
             overflow: TextOverflow.ellipsis,
@@ -314,27 +343,28 @@ class _HomeFeedbackCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.35),
+          color: colorScheme.tertiary.withValues(alpha: 0.35),
         ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 42, color: AppColors.secondary),
+          Icon(icon, size: 42, color: colorScheme.secondary),
           const SizedBox(height: 12),
           Text(
             title,
             style: textTheme.titleMedium?.copyWith(
-              color: AppColors.text,
+              color: colorScheme.onSurface,
               fontWeight: FontWeight.w600,
             ),
             textAlign: TextAlign.center,

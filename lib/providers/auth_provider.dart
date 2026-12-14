@@ -1,54 +1,46 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/user_model.dart';
-import '../services/auth_service.dart';
+import '../services/firebase_auth_service.dart';
 
-/// Status sesi autentikasi pengguna di aplikasi Buna.
-enum AuthStatus {
-  checking,
-  unauthenticated,
-  authenticated,
-}
-
-/// Provider untuk mengelola status login, registrasi, dan sesi lokal pengguna.
+/// Provider autentikasi yang mengandalkan `authStateChanges()` dari Firebase
+/// sebagai sumber status login utama tanpa boolean lokal pengganti sesi.
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AuthService? authService})
-      : _authService = authService ?? AuthService();
+  AuthProvider({FirebaseAuthService? authService})
+      : _authService = authService ?? FirebaseAuthService();
 
-  final AuthService _authService;
+  final FirebaseAuthService _authService;
 
-  AuthStatus _status = AuthStatus.checking;
-  UserModel? _currentUser;
+  Stream<UserModel?>? _broadcastAuthStream;
+  StreamSubscription<UserModel?>? _syncSubscription;
+
+  UserModel? _streamUser;
   bool _isLoading = false;
   String? _errorMessage;
 
-  AuthStatus get status => _status;
-  UserModel? get currentUser => _currentUser;
+  /// Mengambil user aktif langsung dari FirebaseAuth.currentUser (atau hasil stream).
+  UserModel? get currentUser => _authService.currentUser ?? _streamUser;
+
   bool get isLoading => _isLoading;
-  bool get isAuthenticated => _status == AuthStatus.authenticated;
   String? get errorMessage => _errorMessage;
 
-  /// Memeriksa apakah pengguna masih memiliki sesi login tersimpan.
-  Future<void> checkSession() async {
-    _status = AuthStatus.checking;
-    notifyListeners();
-
-    try {
-      final user = await _authService.getCurrentUser();
-      _currentUser = user;
-      _status = user != null
-          ? AuthStatus.authenticated
-          : AuthStatus.unauthenticated;
-    } catch (_) {
-      _currentUser = null;
-      _status = AuthStatus.unauthenticated;
+  /// Stream `authStateChanges()` tunggal yang stabil untuk `StreamBuilder`.
+  Stream<UserModel?> authStateChanges() {
+    if (_broadcastAuthStream == null) {
+      _broadcastAuthStream =
+          _authService.authStateChanges().asBroadcastStream();
+      _syncSubscription = _broadcastAuthStream!.listen((user) {
+        _streamUser = user;
+        notifyListeners();
+      });
     }
-
-    notifyListeners();
+    return _broadcastAuthStream!;
   }
 
-  /// Mendaftarkan akun baru secara lokal. Mengembalikan `true` jika berhasil.
-  Future<bool> register({
+  /// Mendaftarkan akun baru melalui Firebase Authentication Email/Password.
+  Future<bool> registerWithEmail({
     required String fullName,
     required String email,
     required String password,
@@ -58,7 +50,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _authService.register(
+      await _authService.registerWithEmail(
         fullName: fullName,
         email: email,
         password: password,
@@ -77,8 +69,8 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
-  /// Melakukan login lokal. Mengembalikan `true` jika berhasil.
-  Future<bool> login({
+  /// Melakukan login menggunakan Firebase Authentication Email/Password.
+  Future<bool> loginWithEmail({
     required String email,
     required String password,
   }) async {
@@ -87,12 +79,10 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final user = await _authService.login(
+      await _authService.loginWithEmail(
         email: email,
         password: password,
       );
-      _currentUser = user;
-      _status = AuthStatus.authenticated;
       _isLoading = false;
       notifyListeners();
       return true;
@@ -107,19 +97,19 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
-  /// Menghapus sesi aktif dan mengarahkan aplikasi kembali ke halaman Login.
-  Future<void> logout() async {
-    await _authService.logout();
-    _currentUser = null;
-    _errorMessage = null;
-    _status = AuthStatus.unauthenticated;
-    notifyListeners();
-  }
+  /// Keluar dari sesi Firebase tanpa menghapus Favorite di SQLite atau tema.
+  Future<void> logout() => _authService.logout();
 
   void clearError() {
     if (_errorMessage != null) {
       _errorMessage = null;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _syncSubscription?.cancel();
+    super.dispose();
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
 import '../providers/coffee_provider.dart';
 
 /// Modal Bottom Sheet untuk mengatur dua kelompok filter menu secara bersamaan.
@@ -48,7 +47,9 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -62,7 +63,7 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.45),
+                  color: colorScheme.tertiary.withValues(alpha: 0.45),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -71,7 +72,7 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
             Text(
               'Filter Menu',
               style: textTheme.headlineSmall?.copyWith(
-                color: AppColors.primary,
+                color: colorScheme.primary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -81,7 +82,7 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
             Text(
               'Jenis Minuman',
               style: textTheme.titleMedium?.copyWith(
-                color: AppColors.text,
+                color: colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -113,7 +114,7 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
             Text(
               'Suhu Penyajian',
               style: textTheme.titleMedium?.copyWith(
-                color: AppColors.text,
+                color: colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -148,8 +149,8 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
                     key: const Key('filter_reset_button'),
                     onPressed: _resetChoices,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.secondary),
+                      foregroundColor: colorScheme.primary,
+                      side: BorderSide(color: colorScheme.secondary),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -180,22 +181,25 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
     required String label,
     required BeverageTypeFilter value,
   }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isSelected = _selectedType == value;
+
     return ChoiceChip(
       key: key,
       label: Text(label),
       selected: isSelected,
-      selectedColor: AppColors.primary,
-      backgroundColor: AppColors.background,
-      checkmarkColor: AppColors.surface,
+      selectedColor: colorScheme.primary,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      checkmarkColor: colorScheme.onPrimary,
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.surface : AppColors.text,
+        color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
         fontWeight: FontWeight.w600,
       ),
       side: BorderSide(
         color: isSelected
-            ? AppColors.primary
-            : AppColors.accent.withValues(alpha: 0.45),
+            ? colorScheme.primary
+            : colorScheme.tertiary.withValues(alpha: 0.45),
       ),
       onSelected: (_) {
         setState(() {
@@ -210,22 +214,25 @@ class _FilterMenuBottomSheetState extends State<FilterMenuBottomSheet> {
     required String label,
     required TemperatureFilter value,
   }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isSelected = _selectedTemperature == value;
+
     return ChoiceChip(
       key: key,
       label: Text(label),
       selected: isSelected,
-      selectedColor: AppColors.primary,
-      backgroundColor: AppColors.background,
-      checkmarkColor: AppColors.surface,
+      selectedColor: colorScheme.primary,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      checkmarkColor: colorScheme.onPrimary,
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.surface : AppColors.text,
+        color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
         fontWeight: FontWeight.w600,
       ),
       side: BorderSide(
         color: isSelected
-            ? AppColors.primary
-            : AppColors.accent.withValues(alpha: 0.45),
+            ? colorScheme.primary
+            : colorScheme.tertiary.withValues(alpha: 0.45),
       ),
       onSelected: (_) {
         setState(() {

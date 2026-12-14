@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/coffee_provider.dart';
 import '../../providers/favorite_provider.dart';
@@ -9,7 +8,7 @@ import '../../widgets/beverage_card.dart';
 import '../../widgets/filter_menu_bottom_sheet.dart';
 import 'beverage_detail_screen.dart';
 
-/// Halaman daftar seluruh menu minuman (Hot & Iced) dalam Grid 2 kolom.
+/// Halaman daftar seluruh katalog minuman (Hot & Iced) dalam Grid 2 kolom.
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
 
@@ -30,16 +29,18 @@ class _MenuScreenState extends State<MenuScreen> {
     });
   }
 
-  void _openDetail(CoffeeModel beverage) {
+  void _openDetail(CoffeeModel beverage, {required String heroTag}) {
     Navigator.of(context).push(
-      BeverageDetailScreen.route(beverage),
+      BeverageDetailScreen.route(beverage, heroTag: heroTag),
     );
   }
 
   void _openFilterSheet(CoffeeProvider provider) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -59,6 +60,8 @@ class _MenuScreenState extends State<MenuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Consumer2<CoffeeProvider, FavoriteProvider>(
       builder: (context, provider, favoriteProvider, _) {
         final hasActiveFilter = provider.hasActiveFilter;
@@ -76,48 +79,51 @@ class _MenuScreenState extends State<MenuScreen> {
                   style: hasActiveFilter
                       ? IconButton.styleFrom(
                           backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.12),
-                          foregroundColor: AppColors.primary,
+                              colorScheme.primary.withValues(alpha: 0.12),
+                          foregroundColor: colorScheme.primary,
                         )
                       : null,
                   onPressed: () => _openFilterSheet(provider),
                   icon: Badge(
                     key: const Key('menu_filter_badge'),
                     isLabelVisible: hasActiveFilter,
-                    backgroundColor: AppColors.primary,
-                    textColor: AppColors.surface,
+                    backgroundColor: colorScheme.primary,
+                    textColor: colorScheme.onPrimary,
                     label: Text('$activeFilterCount'),
                     child: Icon(
                       Icons.tune_rounded,
                       color: hasActiveFilter
-                          ? AppColors.primary
-                          : AppColors.text,
+                          ? colorScheme.primary
+                          : colorScheme.onSurface,
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          body: _buildBody(provider, favoriteProvider),
+          body: _buildBody(context, provider, favoriteProvider),
         );
       },
     );
   }
 
   Widget _buildBody(
+    BuildContext context,
     CoffeeProvider provider,
     FavoriteProvider favoriteProvider,
   ) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     switch (provider.status) {
       case CoffeeLoadStatus.initial:
       case CoffeeLoadStatus.loading:
-        return const Center(
+        return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: AppColors.primary),
-              SizedBox(height: 16),
-              Text('Memuat resep minuman...'),
+              CircularProgressIndicator(color: colorScheme.primary),
+              const SizedBox(height: 16),
+              const Text('Memuat katalog minuman...'),
             ],
           ),
         );
@@ -154,7 +160,7 @@ class _MenuScreenState extends State<MenuScreen> {
         }
 
         return RefreshIndicator(
-          color: AppColors.primary,
+          color: colorScheme.primary,
           onRefresh: provider.fetchAllBeverages,
           child: GridView.builder(
             padding: const EdgeInsets.all(16),
@@ -167,12 +173,14 @@ class _MenuScreenState extends State<MenuScreen> {
             ),
             itemBuilder: (context, index) {
               final beverage = visibleBeverages[index];
+              final heroTag = 'menu_${beverage.uniqueId}';
               return BeverageCard(
                 beverage: beverage,
+                heroTag: heroTag,
                 isFavorite: favoriteProvider.isFavorite(beverage.uniqueId),
                 onFavoriteTap: () =>
                     favoriteProvider.toggleFavorite(beverage.uniqueId),
-                onTap: () => _openDetail(beverage),
+                onTap: () => _openDetail(beverage, heroTag: heroTag),
               );
             },
           ),
@@ -198,6 +206,7 @@ class _StateMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
@@ -206,7 +215,7 @@ class _StateMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 52, color: AppColors.secondary),
+            Icon(icon, size: 52, color: colorScheme.secondary),
             const SizedBox(height: 16),
             Text(
               title,

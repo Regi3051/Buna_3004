@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
 import '../models/coffee_model.dart';
 
-/// Kartu minuman reusable untuk menampilkan ringkasan resep pada Home, Menu, dan Favorite.
+/// Kartu minuman reusable untuk menampilkan item katalog pada Home, Menu, dan Favorite.
 class BeverageCard extends StatelessWidget {
   const BeverageCard({
     super.key,
     required this.beverage,
+    this.heroTag,
     this.onTap,
     this.onFavoriteTap,
     this.onRemoveTap,
@@ -16,6 +16,7 @@ class BeverageCard extends StatelessWidget {
   });
 
   final CoffeeModel beverage;
+  final String? heroTag;
   final VoidCallback? onTap;
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onRemoveTap;
@@ -24,7 +25,9 @@ class BeverageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final typeLabel = beverage.beverageType == BeverageType.coffee
         ? 'Coffee'
         : 'Non-Coffee';
@@ -33,6 +36,7 @@ class BeverageCard extends StatelessWidget {
 
     final imageWidget = _BeverageThumbnail(
       imageUrl: beverage.image,
+      heroTag: heroTag,
       isFavorite: isFavorite,
       onFavoriteTap: onFavoriteTap,
       onRemoveTap: onRemoveTap,
@@ -40,14 +44,14 @@ class BeverageCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.28),
+          color: colorScheme.tertiary.withValues(alpha: 0.28),
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
+            color: colorScheme.primary.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -75,7 +79,7 @@ class BeverageCard extends StatelessWidget {
                     Text(
                       beverage.title,
                       style: textTheme.titleMedium?.copyWith(
-                        color: AppColors.text,
+                        color: colorScheme.onSurface,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                         height: 1.25,
@@ -90,14 +94,14 @@ class BeverageCard extends StatelessWidget {
                       children: [
                         _LabelBadge(
                           label: typeLabel,
-                          backgroundColor: AppColors.primary,
-                          textColor: AppColors.surface,
+                          backgroundColor: colorScheme.primary,
+                          textColor: colorScheme.onPrimary,
                         ),
                         _LabelBadge(
                           label: temperatureLabel,
                           backgroundColor:
-                              AppColors.accent.withValues(alpha: 0.25),
-                          textColor: AppColors.text,
+                              colorScheme.tertiary.withValues(alpha: 0.25),
+                          textColor: colorScheme.onSurface,
                         ),
                       ],
                     ),
@@ -115,12 +119,14 @@ class BeverageCard extends StatelessWidget {
 class _BeverageThumbnail extends StatelessWidget {
   const _BeverageThumbnail({
     required this.imageUrl,
+    this.heroTag,
     required this.isFavorite,
     this.onFavoriteTap,
     this.onRemoveTap,
   });
 
   final String imageUrl;
+  final String? heroTag;
   final bool isFavorite;
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onRemoveTap;
@@ -129,13 +135,12 @@ class _BeverageThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (imageUrl.isEmpty)
-          const _ThumbnailFallback()
-        else
-          Image.network(
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final baseImage = imageUrl.isEmpty
+        ? const _ThumbnailFallback()
+        : Image.network(
             imageUrl,
             fit: BoxFit.cover,
             loadingBuilder: (context, child, loadingProgress) {
@@ -143,11 +148,11 @@ class _BeverageThumbnail extends StatelessWidget {
                 return child;
               }
               return Container(
-                color: AppColors.background,
-                child: const Center(
+                color: theme.scaffoldBackgroundColor,
+                child: Center(
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.primary,
+                    color: colorScheme.primary,
                   ),
                 ),
               );
@@ -155,7 +160,12 @@ class _BeverageThumbnail extends StatelessWidget {
             errorBuilder: (context, error, stackTrace) {
               return const _ThumbnailFallback();
             },
-          ),
+          );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (heroTag != null) Hero(tag: heroTag!, child: baseImage) else baseImage,
         Positioned(
           top: 8,
           right: 8,
@@ -166,7 +176,7 @@ class _BeverageThumbnail extends StatelessWidget {
                 _OverlayIconButton(
                   tooltip: 'Hapus dari Favorit',
                   icon: Icons.delete_outline_rounded,
-                  iconColor: AppColors.primary,
+                  iconColor: colorScheme.primary,
                   onTap: onRemoveTap,
                 ),
                 const SizedBox(width: 6),
@@ -178,7 +188,7 @@ class _BeverageThumbnail extends StatelessWidget {
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
                 iconColor:
-                    isFavorite ? _activeHeartColor : AppColors.secondary,
+                    isFavorite ? _activeHeartColor : colorScheme.secondary,
                 onTap: onFavoriteTap,
               ),
             ],
@@ -204,10 +214,12 @@ class _OverlayIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AppColors.surface.withValues(alpha: 0.92),
+        color: colorScheme.surface.withValues(alpha: 0.92),
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -231,27 +243,34 @@ class _ThumbnailFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Container(
-      color: AppColors.background,
-      child: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.local_cafe_rounded,
-              size: 36,
-              color: AppColors.secondary,
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Gambar tidak tersedia',
-              style: TextStyle(
-                color: AppColors.secondary,
-                fontSize: 11,
+      color: theme.scaffoldBackgroundColor,
+      padding: const EdgeInsets.all(8),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.local_cafe_rounded,
+                size: 36,
+                color: colorScheme.secondary,
               ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                'Gambar tidak tersedia',
+                style: TextStyle(
+                  color: colorScheme.secondary,
+                  fontSize: 11,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );

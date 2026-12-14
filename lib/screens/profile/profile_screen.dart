@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/theme_provider.dart';
 
-/// Halaman profil pengguna yang menampilkan informasi akun, info aplikasi Buna,
-/// serta tombol logout dengan dialog konfirmasi.
+/// Halaman profil pengguna yang menampilkan informasi akun, pengaturan tema
+/// (Light/Dark Mode), info aplikasi Buna, serta tombol logout dengan konfirmasi.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   Future<void> _confirmLogout(BuildContext context) async {
+    final colorScheme = Theme.of(context).colorScheme;
+
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -52,7 +54,10 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
+    final themeProvider = context.watch<ThemeProvider>();
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+
     final fullName = user?.fullName.isNotEmpty == true
         ? user!.fullName
         : 'Pengguna Buna';
@@ -76,27 +81,27 @@ class ProfileScreen extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
-                        vertical: 18,
+                        vertical: 16,
                       ),
                       child: Column(
                         children: [
                           CircleAvatar(
                             key: const Key('profile_avatar'),
-                            radius: 32,
-                            backgroundColor: AppColors.primary,
+                            radius: 30,
+                            backgroundColor: colorScheme.primary,
                             child: Text(
                               _initialFor(fullName),
                               style: textTheme.headlineSmall?.copyWith(
-                                color: AppColors.surface,
+                                color: colorScheme.onPrimary,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           Text(
                             fullName,
                             style: textTheme.headlineSmall?.copyWith(
-                              color: AppColors.text,
+                              color: colorScheme.onSurface,
                               fontWeight: FontWeight.w700,
                             ),
                             textAlign: TextAlign.center,
@@ -105,12 +110,36 @@ class ProfileScreen extends StatelessWidget {
                           Text(
                             email,
                             style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.secondary,
+                              color: colorScheme.secondary,
                             ),
                             textAlign: TextAlign.center,
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Pengaturan tampilan Light / Dark Mode (SharedPreferences)
+                  Card(
+                    child: SwitchListTile(
+                      key: const Key('theme_mode_switch'),
+                      secondary: Icon(
+                        themeProvider.isDarkMode
+                            ? Icons.dark_mode_rounded
+                            : Icons.light_mode_rounded,
+                        color: colorScheme.primary,
+                      ),
+                      title: const Text('Dark Mode'),
+                      subtitle: Text(
+                        themeProvider.isDarkMode ? 'Tema Gelap Aktif' : 'Tema Terang Aktif',
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontSize: 12,
+                          color: colorScheme.secondary,
+                        ),
+                      ),
+                      value: themeProvider.isDarkMode,
+                      onChanged: themeProvider.toggleDarkMode,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -124,16 +153,20 @@ class ProfileScreen extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Icon(
-                                Icons.local_cafe_rounded,
-                                color: AppColors.primary,
-                                size: 22,
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.asset(
+                                  AppStrings.logoAssetPath,
+                                  width: 28,
+                                  height: 28,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Text(
                                 AppStrings.appName,
                                 style: textTheme.titleMedium?.copyWith(
-                                  color: AppColors.primary,
+                                  color: colorScheme.primary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -149,9 +182,9 @@ class ProfileScreen extends StatelessWidget {
                           const SizedBox(height: 10),
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.info_outline_rounded,
-                                color: AppColors.secondary,
+                                color: colorScheme.secondary,
                                 size: 20,
                               ),
                               const SizedBox(width: 10),
@@ -159,14 +192,14 @@ class ProfileScreen extends StatelessWidget {
                                 child: Text(
                                   'Versi Aplikasi',
                                   style: textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.secondary,
+                                    color: colorScheme.secondary,
                                   ),
                                 ),
                               ),
                               Text(
                                 'v${AppStrings.appVersion}',
                                 style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.text,
+                                  color: colorScheme.onSurface,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),

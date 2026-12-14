@@ -1,28 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/preparation_guides.dart';
 import '../../models/coffee_model.dart';
 import '../../providers/favorite_provider.dart';
 
-/// Halaman detail resep minuman yang dipilih dari Home, Menu, atau Favorite.
+/// Halaman detail katalog minuman yang menampilkan informasi, deskripsi,
+/// dan komposisi dari minuman terpilih.
 class BeverageDetailScreen extends StatelessWidget {
   const BeverageDetailScreen({
     super.key,
     required this.beverage,
+    this.heroTag,
   });
 
   final CoffeeModel beverage;
+  final String? heroTag;
 
   static const Color _activeHeartColor = Color(0xFFC62828);
 
   /// Membuat rute dengan animasi Fade + Slide yang halus beserta animasi reverse.
-  static Route<void> route(CoffeeModel beverage) {
+  static Route<void> route(
+    CoffeeModel beverage, {
+    String? heroTag,
+  }) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 280),
       reverseTransitionDuration: const Duration(milliseconds: 240),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return BeverageDetailScreen(beverage: beverage);
+        return BeverageDetailScreen(
+          beverage: beverage,
+          heroTag: heroTag,
+        );
       },
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         final curvedAnimation = CurvedAnimation(
@@ -45,6 +53,21 @@ class BeverageDetailScreen extends StatelessWidget {
     );
   }
 
+  void _toggleFavoriteWithFeedback(BuildContext context, bool currentlyFav) {
+    context.read<FavoriteProvider>().toggleFavorite(beverage.uniqueId);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 1),
+        content: Text(
+          currentlyFav
+              ? '${beverage.title} dihapus dari Favorite'
+              : '${beverage.title} ditambahkan ke Favorite',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -59,7 +82,39 @@ class BeverageDetailScreen extends StatelessWidget {
         : 'Non-Coffee';
     final temperatureLabel =
         beverage.temperature == BeverageTemperature.hot ? 'Hot' : 'Cold';
-    final preparationSteps = PreparationGuides.getSteps(beverage.uniqueId);
+    final sourceLabel = beverage.sourceCategory == SourceCategory.hotEndpoint
+        ? 'Hot Endpoint Catalog'
+        : 'Iced Endpoint Catalog';
+    final resolvedHeroTag = heroTag ?? 'beverage-detail-${beverage.uniqueId}';
+
+    final heroImage = ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: SizedBox(
+        height: 280,
+        width: double.infinity,
+        child: beverage.image.isEmpty
+            ? _DetailImageFallback(colorScheme: colorScheme)
+            : Image.network(
+                beverage.image,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) {
+                    return child;
+                  }
+                  return Container(
+                    color: colorScheme.surface,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  );
+                },
+                errorBuilder: (_, _, _) =>
+                    _DetailImageFallback(colorScheme: colorScheme),
+              ),
+      ),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -84,9 +139,8 @@ class BeverageDetailScreen extends StatelessWidget {
                   : Icons.favorite_border_rounded,
               color: isFavorite ? _activeHeartColor : colorScheme.secondary,
             ),
-            onPressed: () {
-              context.read<FavoriteProvider>().toggleFavorite(beverage.uniqueId);
-            },
+            onPressed: () =>
+                context.read<FavoriteProvider>().toggleFavorite(beverage.uniqueId),
           ),
         ],
       ),
@@ -95,35 +149,27 @@ class BeverageDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: SizedBox(
-                height: 280,
-                width: double.infinity,
-                child: beverage.image.isEmpty
-                    ? _DetailImageFallback(colorScheme: colorScheme)
-                    : Image.network(
-                        beverage.image,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) {
-                            return child;
-                          }
-                          return Container(
-                            color: colorScheme.surface,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          );
-                        },
-                        errorBuilder: (_, _, _) =>
-                            _DetailImageFallback(colorScheme: colorScheme),
-                      ),
+            // Gambar utama dengan Hero Animation dan gesture double-tap
+            GestureDetector(
+              key: const Key('detail_image_double_tap'),
+              onDoubleTap: () =>
+                  _toggleFavoriteWithFeedback(context, isFavorite),
+              child: Hero(
+                tag: resolvedHeroTag,
+                child: heroImage,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
+            Text(
+              'Ketuk dua kali gambar untuk menambah/menghapus Favorite',
+              style: textTheme.bodyMedium?.copyWith(
+                fontSize: 12,
+                color: colorScheme.secondary,
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Nama minuman dan label kategori + suhu
             Text(
               beverage.title,
               style: textTheme.headlineSmall?.copyWith(
@@ -150,6 +196,8 @@ class BeverageDetailScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
+
+            // Deskripsi dari API
             _SectionCard(
               title: 'Deskripsi',
               child: Text(
@@ -160,11 +208,13 @@ class BeverageDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+
+            // Daftar Komposisi / Ingredients dari API
             _SectionCard(
-              title: 'Ingredients',
+              title: 'Komposisi (Ingredients)',
               child: beverage.ingredients.isEmpty
                   ? Text(
-                      'Bahan belum tersedia.',
+                      'Komposisi belum tersedia.',
                       style: textTheme.bodyMedium?.copyWith(
                         color: colorScheme.secondary,
                       ),
@@ -197,58 +247,22 @@ class BeverageDetailScreen extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: 16),
+
+            // Informasi klasifikasi katalog minuman
             _SectionCard(
-              title: 'Saran Penyajian',
-              subtitle: 'Panduan penyajian lokal aplikasi Buna',
-              child: preparationSteps == null
-                  ? Text(
-                      PreparationGuides.unavailableMessage,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.secondary,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: List.generate(
-                        preparationSteps.length,
-                        (index) => Padding(
-                          padding: EdgeInsets.only(
-                            bottom:
-                                index == preparationSteps.length - 1 ? 0 : 12,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 24,
-                                height: 24,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '${index + 1}',
-                                  style: textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onPrimary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  preparationSteps[index],
-                                  style: textTheme.bodyMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+              title: 'Informasi Katalog',
+              child: Column(
+                children: [
+                  _CatalogInfoRow(label: 'Jenis Minuman', value: typeLabel),
+                  const SizedBox(height: 8),
+                  _CatalogInfoRow(
+                    label: 'Suhu Penyajian',
+                    value: temperatureLabel,
+                  ),
+                  const SizedBox(height: 8),
+                  _CatalogInfoRow(label: 'Sumber Data', value: sourceLabel),
+                ],
+              ),
             ),
           ],
         ),
@@ -257,15 +271,46 @@ class BeverageDetailScreen extends StatelessWidget {
   }
 }
 
+class _CatalogInfoRow extends StatelessWidget {
+  const _CatalogInfoRow({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: textTheme.bodyMedium?.copyWith(color: colorScheme.secondary),
+          ),
+        ),
+        Text(
+          value,
+          style: textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.title,
     required this.child,
-    this.subtitle,
   });
 
   final String title;
-  final String? subtitle;
   final Widget child;
 
   @override
@@ -294,16 +339,6 @@ class _SectionCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              subtitle!,
-              style: textTheme.bodyMedium?.copyWith(
-                fontSize: 12,
-                color: colorScheme.secondary,
-              ),
-            ),
-          ],
           const SizedBox(height: 12),
           child,
         ],
@@ -321,21 +356,25 @@ class _DetailImageFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: colorScheme.surface,
+      padding: const EdgeInsets.all(16),
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.local_cafe_rounded,
-              size: 64,
-              color: colorScheme.secondary,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Gambar tidak tersedia',
-              style: TextStyle(color: colorScheme.secondary),
-            ),
-          ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.local_cafe_rounded,
+                size: 64,
+                color: colorScheme.secondary,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Gambar tidak tersedia',
+                style: TextStyle(color: colorScheme.secondary),
+              ),
+            ],
+          ),
         ),
       ),
     );

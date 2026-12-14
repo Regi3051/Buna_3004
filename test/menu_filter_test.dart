@@ -11,6 +11,8 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_auth_gateway.dart';
+
 MockClient _createFilterTestMockClient() {
   return MockClient((request) async {
     if (request.url.toString() == CoffeeApiService.hotEndpointUrl) {
@@ -175,11 +177,12 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
+        final db = createInMemoryDatabaseHelper();
         final coffeeProvider = CoffeeProvider(
           apiService: CoffeeApiService(client: _createFilterTestMockClient()),
         );
-        final favoriteProvider = FavoriteProvider();
-        await favoriteProvider.loadFavorites();
+        final favoriteProvider = FavoriteProvider(databaseHelper: db);
+        await favoriteProvider.syncUser('uid_filter');
         await favoriteProvider.toggleFavorite('hot_18'); // Orange Juice favorit
 
         await tester.pumpWidget(
@@ -404,6 +407,8 @@ void main() {
         // Pastikan status Favorite tidak rusak oleh filter
         expect(favoriteProvider.isFavorite('hot_18'), isTrue);
         expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+
+        await db.close();
       },
     );
   });

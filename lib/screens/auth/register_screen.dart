@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/auth_header.dart';
 
-/// Halaman pendaftaran akun lokal (Register) pada aplikasi Buna.
+/// Halaman pendaftaran akun Firebase Email/Password pada aplikasi Buna.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -41,7 +40,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final success = await authProvider.register(
+    final success = await authProvider.registerWithEmail(
       fullName: _fullNameController.text,
       email: _emailController.text,
       password: _passwordController.text,
@@ -52,12 +51,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pendaftaran berhasil! Silakan login dengan akun Anda.'),
-        backgroundColor: AppColors.primary,
+      SnackBar(
+        content: const Text('Pendaftaran berhasil! Selamat datang di Buna.'),
+        backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
-    Navigator.of(context).pop();
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   void _backToLogin() {
@@ -68,9 +67,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -80,10 +81,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.35),
+                    color: colorScheme.tertiary.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Form(
@@ -93,7 +94,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const AuthHeader(
-                        subtitle: 'Buat akun untuk menjelajahi resep',
+                        subtitle: 'Buat akun untuk menjelajahi katalog minuman',
                       ),
                       const SizedBox(height: 24),
                       if (authProvider.errorMessage != null) ...[
@@ -186,12 +187,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         key: const Key('register_submit_button'),
                         onPressed: authProvider.isLoading ? null : _submit,
                         child: authProvider.isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: AppColors.surface,
+                                  color: colorScheme.onPrimary,
                                 ),
                               )
                             : const Text('Register'),
